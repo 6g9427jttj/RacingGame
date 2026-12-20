@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Tilt lab · RacingGame</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d12'/%3E%3Cpath d='M6 22l5-12h10l5 12z' fill='%23ff4d4d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/lab.css">
+</head>
+<body>
+  <main class="lab" id="lab">
+    <section class="lab__stage" aria-label="Steering preview">
+      <svg class="wheel" viewBox="-100 -100 200 200" aria-hidden="true">
+        <g id="wheelRotor">
+          <circle class="wheel__rim" r="82"></circle>
+          <line class="wheel__spoke" x1="-82" y1="0" x2="-14" y2="0"></line>
+          <line class="wheel__spoke" x1="14" y1="0" x2="82" y2="0"></line>
+          <line class="wheel__spoke" x1="0" y1="14" x2="0" y2="82"></line>
+          <circle class="wheel__hub" r="16"></circle>
+          <rect class="wheel__mark" x="-5" y="-93" width="10" height="22" rx="3"></rect>
+        </g>
+      </svg>
+      <div class="meter" aria-hidden="true">
+        <div class="meter__fill" id="meterFill"></div>
+        <div class="meter__center"></div>
+      </div>
+      <div class="value" id="valueText">+0.00</div>
+    </section>
+
+    <section class="lab__panel">
+      <a class="lab__back" href="../">← Game</a>
+      <h1 class="lab__title">Tilt lab</h1>
+      <p class="status" id="status"></p>
+      <p class="status status--bad" id="warning" hidden>
+        The page is not rotated the way you are holding the phone. If it stays in portrait while
+        you hold the phone in landscape, turn off the phone’s rotation lock.
+      </p>
+
+      <div class="row">
+        <button class="btn btn--primary" id="enableBtn" type="button">Enable steering</button>
+        <button class="btn" id="calibrateBtn" type="button" disabled>Set neutral</button>
+        <button class="btn" id="touchBtn" type="button">Touch buttons</button>
+      </div>
+
+      <pre class="readout" id="readout"></pre>
+
+      <div class="sliders" id="sliders"></div>
+
+      <p class="hint">
+        Hold the phone in landscape like a steering wheel. Turning it clockwise must steer right.
+        Check both landscape directions (rotate the phone 180°); the wheel should stay upright and
+        behave the same. Tap “Set neutral” while holding the pose you find comfortable.
+      </p>
+    </section>
+  </main>
+
+  <script type="module" src="../js/lab/tilt-lab.js"></script>
+</body>
+</html>

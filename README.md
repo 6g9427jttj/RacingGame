@@ -12,6 +12,18 @@ Once GitHub Pages is enabled for this repo (Settings → Pages → Deploy from a
 
 Open it on your phone, hold it in landscape, and tap to enable steering.
 
+## Tilt lab (test steering on your phone)
+
+`https://6g9427jttj.github.io/RacingGame/lab/tilt.html`
+
+1. Open it on your phone and tap **Enable steering** (iPhone shows a motion-access prompt; tap Allow).
+2. Hold the phone in landscape like a steering wheel. Turning it **clockwise must steer right**.
+3. Rotate the phone 180° (landscape the other way) and check it behaves the same.
+4. Tap **Set neutral** while holding the pose you find comfortable, and tune sensitivity, dead zone, smoothing and curve with the sliders (they are remembered on the device).
+5. If it misbehaves, the readout on the page shows the raw numbers; a screenshot of it is all that is needed to diagnose.
+
+If your phone has rotation lock on, the page stays in portrait and the lab shows a warning; turn the lock off.
+
 ## Run locally
 
 ```bash
@@ -33,8 +45,9 @@ Add `?debug=1` to the URL, or triple-tap the top-left corner of the screen. It s
 index.html            page shell
 css/style.css         base styles (full-screen, no scroll/zoom)
 js/main.js            entry point
-js/core/              engine pieces (debug overlay now; loop, state machine later)
-js/input/             tilt, touch, keyboard (Part 1)
+js/core/              engine pieces: debug overlay, math and storage helpers (loop, state machine later)
+js/input/             tilt, keyboard, touch, and the combined InputManager
+js/lab/ + lab/        developer test pages (tilt lab)
 js/game/              track, car, AI, race rules (Parts 3-5)
 js/render/            road, sprites, HUD (Parts 3, 6)
 js/audio/             Web Audio (Part 7)
