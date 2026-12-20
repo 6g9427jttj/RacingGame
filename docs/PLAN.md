@@ -1,0 +1,47 @@
+# RacingGame: plan
+
+A phone-first racing game as a clean HTML5 / CSS / JS web app, steered by tilting the phone. Hosted from this repo with GitHub Pages.
+
+## Decisions (defaults, change any)
+
+- Stack: vanilla HTML/CSS/JS, ES modules, no build step, no dependencies.
+- Rendering: Canvas 2D, pseudo-3D "behind the car" view (OutRun style). The simulation is kept separate from the renderer so the renderer can be swapped later.
+- Orientation: landscape, phone held like a steering wheel.
+- Controls: tilt to steer; auto-accelerate plus a brake touch zone (to be confirmed).
+- Mode: race against AI opponents with light traffic (to be confirmed).
+- Hosting: GitHub Pages from `main`.
+
+Open questions still to confirm: camera/style, pedals, game mode, visual style, test devices, which optional HTML5 extras to include.
+
+## Platform realities that shape the design
+
+- Motion sensors need HTTPS; iOS also needs a one-time permission prompt triggered by a tap. Phone testing goes through GitHub Pages or an HTTPS tunnel, not a plain-HTTP LAN server.
+- Tilt steering means no touches, so the screen would dim mid-race. Use the Screen Wake Lock API.
+- iPhone Safari has (as far as known) no Fullscreen API or orientation lock; the game must be installed to the Home Screen as a PWA to lose the browser bars. Android Chrome can do both.
+- Sensor axes and signs change with screen rotation (landscape-left vs landscape-right) and differ slightly per device. Steering needs a calibration step ("set neutral").
+- Audio only starts after a tap. The Vibration API does not exist on iOS.
+
+## Parts
+
+Each part is finished and committed on its own. Tick the box when done.
+
+- [x] **Part 0: Repo skeleton.** Page shell, base styles, debug overlay, README, this plan. Done when a "hello" page loads over HTTPS on a phone (needs Pages enabled).
+- [ ] **Part 1: Tilt lab.** iOS/Android permission flow, orientation remapped by `screen.orientation.angle`, dead zone (~3 deg), smoothing, max lock angle (~30 deg), response curve, calibration, sensitivity, keyboard and touch fallbacks. Done when the steering value is stable and correct on an iPhone and an Android in both landscape directions.
+- [ ] **Part 2: Engine shell.** Fixed-timestep loop (60 Hz sim), canvas scaling for DPR and safe areas, no scroll/zoom, "rotate your phone" overlay, auto-pause when hidden, state machine (boot, menu, countdown, race, results).
+- [ ] **Part 3: Track and renderer.** JSON track format (curve, hill, roadside sprites), pseudo-3D projection, road, rumble strips, fog, parallax sky and hills, scaled sprites, optional low internal resolution. Done when the camera flies down a curvy, hilly road at 60 fps on a mid-range phone.
+- [ ] **Part 4: Car and driving model.** Speed, accel, brake, drag, off-road slowdown and shake, steering scaled by speed, centrifugal push in curves, chase camera, car sprite. Done when a lap can be driven by tilting and it feels good.
+- [ ] **Part 5: Race gameplay.** Countdown, laps, checkpoints, timer, finish, AI cars (traffic and/or rivals), collisions, results screen.
+- [ ] **Part 6: UI, menus, settings.** HUD, main menu, settings (sensitivity, invert, re-calibrate, sound), first-run tutorial, best times in localStorage.
+- [ ] **Part 7: Audio and haptics.** Web Audio synthesized engine sound (pitch follows speed), sound effects, music, mute, vibration where supported.
+- [ ] **Part 8: Content and progression.** 3+ tracks, 2-3 cars with different stats, difficulty levels, ghost car of the best lap.
+- [ ] **Part 9: PWA, performance, release.** Manifest, icons, service worker (offline, install), Wake Lock, fullscreen and orientation lock on Android, performance pass, real-device test matrix.
+
+## Optional HTML5 extras (not yet decided)
+
+Wake Lock (planned, essential), PWA install and offline (planned), synthesized Web Audio (planned), fullscreen and orientation lock on Android (planned), ghost laps, Gamepad API, Web Share for lap times, haptics (Android only). Online leaderboard and multiplayer are out of scope for now (they need a backend).
+
+## Working rules
+
+- Work step by step; commit when each step is finished (unless already committed as part of the step) so nothing is lost and it is easy to continue.
+- Commit directly to `main`. Do not create extra branches without asking first and explaining why.
+- Test on real devices; sensor behaviour differs between iOS and Android.

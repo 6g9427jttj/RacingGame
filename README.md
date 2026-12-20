@@ -1,1 +1,50 @@
 # RacingGame
+
+A racing game for phones, built as a plain HTML5 / CSS / JavaScript web app. You steer by tilting your phone like a steering wheel. No frameworks, no build step.
+
+**Status:** under construction. See [docs/PLAN.md](docs/PLAN.md) for the plan and the progress checklist.
+
+## Play
+
+Once GitHub Pages is enabled for this repo (Settings → Pages → Deploy from a branch → `main` / root), the game is served at:
+
+`https://6g9427jttj.github.io/RacingGame/`
+
+Open it on your phone, hold it in landscape, and tap to enable steering.
+
+## Run locally
+
+```bash
+python3 -m http.server 8080
+# then open http://localhost:8080 on the same computer
+```
+
+`localhost` counts as a secure context, so everything works on the desktop (use the keyboard: arrow keys).
+
+**Testing on a phone:** motion sensors only work on HTTPS pages, so a plain `http://<computer-ip>:8080` address will not give you tilt steering. Use the GitHub Pages deployment (push, wait a minute, reload), or an HTTPS tunnel to your local server.
+
+## Debug overlay
+
+Add `?debug=1` to the URL, or triple-tap the top-left corner of the screen. It shows FPS, device and feature support (sensors, wake lock, fullscreen, ...), live values that modules publish with `debug.set()`, and the latest console output and errors, so you can debug on a phone without remote inspector tools.
+
+## Project structure
+
+```
+index.html            page shell
+css/style.css         base styles (full-screen, no scroll/zoom)
+js/main.js            entry point
+js/core/              engine pieces (debug overlay now; loop, state machine later)
+js/input/             tilt, touch, keyboard (Part 1)
+js/game/              track, car, AI, race rules (Parts 3-5)
+js/render/            road, sprites, HUD (Parts 3, 6)
+js/audio/             Web Audio (Part 7)
+tracks/               track data as JSON (Part 3+)
+docs/PLAN.md          plan, decisions, progress checklist
+```
+
+Folders are added as the part that needs them is built.
+
+## Working on it
+
+- Work is split into parts (see the plan). Each part ends in something testable.
+- One commit (at least) per finished part, straight on `main`; no extra branches unless agreed first.
