@@ -30,6 +30,16 @@ If your phone has rotation lock on, the page stays in portrait and the lab shows
 
 Flies through a track automatically. The panel shows how long drawing takes on your device and has sliders for speed, draw distance and resolution. Options in the address: `?track=desert`, `?dpr=1.5`, `?speed=9000`, `?distance=300`. Add `?track=desert` to the game's own address to race on that track. Track format: [docs/TRACK_FORMAT.md](docs/TRACK_FORMAT.md).
 
+## Controls
+
+- **Steer:** tilt the phone like a steering wheel (keyboard: arrow keys or A/D).
+- **Accelerate:** automatic.
+- **Brake:** hold the BRAKE button, bottom-right (keyboard: Space, Down arrow or S).
+
+## Tuning the driving feel
+
+Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, steering, how hard bends push the car outward, off-road slowdown and camera lag. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
+
 ## Run locally
 
 ```bash

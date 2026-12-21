@@ -13,6 +13,7 @@ export class MenuState {
   enter() {
     this.time = 0;
     this.busy = false;
+    this.game.pedals.hide();
   }
 
   update(dt) {

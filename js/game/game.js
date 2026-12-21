@@ -10,6 +10,7 @@ import { TiltInput } from '../input/tilt.js';
 import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
 import { loadWorld } from './world.js';
+import { loadTuning } from './tuning.js';
 import { InputManager } from '../input/input.js';
 import { MenuState } from './states/menu.js';
 import { CountdownState } from './states/countdown.js';
@@ -34,8 +35,17 @@ export class Game {
     // Input. Tilt settings are shared with the tilt lab, so tuning there carries over.
     this.tilt = new TiltInput(storage.get('tilt.settings', {}));
     this.keyboard = new KeyboardInput();
-    this.touch = new TouchControls({ buttons: ['left', 'right'] });
-    this.input = new InputManager({ tilt: this.tilt, keyboard: this.keyboard, touch: this.touch });
+    this.touch = new TouchControls({ buttons: ['left', 'right'], name: 'steer' });
+    // The brake pad stays visible while tilt steers; the steering pad only appears as a fallback.
+    this.pedals = new TouchControls({ buttons: ['brake'], name: 'pedals' });
+    this.input = new InputManager({
+      tilt: this.tilt,
+      keyboard: this.keyboard,
+      touch: this.touch,
+      pedals: this.pedals,
+    });
+    /** Driving feel numbers. The car reads this object live; ?tune=1 opens a panel that edits it. */
+    this.tuning = loadTuning();
     this.tilt.onstatuschange = (status) => {
       if (TILT_STATUSES_NEEDING_FALLBACK.has(status)) this.touch.show();
     };
@@ -85,6 +95,15 @@ export class Game {
 
   get paused() {
     return this.pauseReasons.size > 0;
+  }
+
+  /** Pauses the game for a named reason (it resumes when every reason has been released). */
+  pause(reason) {
+    this.#addPause(reason);
+  }
+
+  resume(reason) {
+    this.#removePause(reason);
   }
 
   // ---- loop ------------------------------------------------------------------------------

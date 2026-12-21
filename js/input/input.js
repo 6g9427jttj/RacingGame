@@ -15,16 +15,19 @@ export class InputManager {
   brake = 0;
   source = 'none';
 
-  constructor({ tilt = null, keyboard = null, touch = null } = {}) {
+  /** `pedals` is a second touch pad that carries only brake/gas, so it can stay visible while tilt steers. */
+  constructor({ tilt = null, keyboard = null, touch = null, pedals = null } = {}) {
     this.tilt = tilt;
     this.keyboard = keyboard;
     this.touch = touch;
+    this.pedals = pedals;
   }
 
   /** Call once per frame with dt in seconds. */
   update(dt) {
     this.keyboard?.update(dt);
     this.touch?.update(dt);
+    this.pedals?.update(dt);
 
     const keys = this.keyboard?.steer ?? 0;
     const taps = this.touch?.steer ?? 0;
@@ -41,7 +44,7 @@ export class InputManager {
       this.source = 'none';
     }
 
-    this.throttle = Math.max(this.keyboard?.throttle ?? 0, this.touch?.throttle ?? 0);
-    this.brake = Math.max(this.keyboard?.brake ?? 0, this.touch?.brake ?? 0);
+    this.throttle = Math.max(this.keyboard?.throttle ?? 0, this.touch?.throttle ?? 0, this.pedals?.throttle ?? 0);
+    this.brake = Math.max(this.keyboard?.brake ?? 0, this.touch?.brake ?? 0, this.pedals?.brake ?? 0);
   }
 }

@@ -139,10 +139,36 @@ body {
   gap: 12px;
 }
 
-/* Only steering buttons: put one under each thumb. With pedals added later, steering stays left. */
+/* Only steering buttons: put one under each thumb. */
 .touchpad__group:only-child {
   width: 100%;
   justify-content: space-between;
+}
+
+/* The brake pad is separate from the steering pad: it stays visible while tilt steers. It sits under
+   the right thumb, and moves up when the steering buttons are showing so the two never overlap. */
+.touchpad--pedals {
+  justify-content: flex-end;
+}
+
+.touchpad--pedals .touchpad__group:only-child {
+  width: auto;
+}
+
+.touchpad--steer:not([hidden]) ~ .touchpad--pedals {
+  padding-bottom: calc(var(--safe-bottom) + 108px);
+}
+
+.touchpad__btn--brake {
+  min-width: 96px;
+  height: 96px;
+  border-radius: 48px;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.touchpad__btn--brake.is-down {
+  background: rgba(255, 77, 77, 0.75);
 }
 
 .touchpad__btn {
@@ -205,4 +231,78 @@ body {
 
 .dbg__log .error {
   color: #ff6b6b;
+}
+
+/* ---------- Tuning panel (?tune=1, js/game/tuning-panel.js) ---------- */
+
+.tune-toggle {
+  position: fixed;
+  top: calc(var(--safe-top) + 44px);
+  left: calc(var(--safe-left) + 8px);
+  z-index: 60;
+  padding: 5px 12px;
+  border: 1px solid #2f374b;
+  border-radius: 14px;
+  background: rgba(20, 24, 36, 0.8);
+  color: var(--fg);
+  font: 600 12px/1 system-ui, sans-serif;
+}
+
+.tune-panel {
+  position: fixed;
+  top: calc(var(--safe-top) + 6px);
+  right: calc(var(--safe-right) + 6px);
+  bottom: calc(var(--safe-bottom) + 6px);
+  z-index: 300;
+  width: min(340px, 56vw);
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: rgba(11, 13, 18, 0.93);
+  font-size: 13px;
+  touch-action: pan-y;
+}
+
+.tune-panel[hidden],
+.tune-toggle[hidden] {
+  display: none;
+}
+
+.tune-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tune-panel .slider {
+  display: grid;
+  grid-template-columns: 112px 1fr 64px;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.tune-panel .slider--check {
+  grid-template-columns: 24px 1fr;
+}
+
+.tune-panel .slider.is-changed span {
+  color: #ffb86b;
+}
+
+.tune-panel .slider output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tune-panel .btn--small {
+  margin-top: 8px;
+  padding: 5px 10px;
+  border: 1px solid #2f374b;
+  border-radius: 8px;
+  background: #1a1f2c;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
 }

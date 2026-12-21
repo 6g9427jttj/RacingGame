@@ -17,10 +17,11 @@ export class TouchControls {
    * @param {object} options
    * @param {HTMLElement} [options.container] where the control pad is added
    * @param {string[]} [options.buttons] any of 'left', 'right', 'brake', 'gas'
+   * @param {string} [options.name] adds a `touchpad--<name>` class so CSS can place the pad
    */
-  constructor({ container = document.body, buttons = ['left', 'right'] } = {}) {
+  constructor({ container = document.body, buttons = ['left', 'right'], name = 'main' } = {}) {
     this.root = document.createElement('div');
-    this.root.className = 'touchpad';
+    this.root.className = `touchpad touchpad--${name}`;
     this.root.hidden = true;
 
     const groups = [

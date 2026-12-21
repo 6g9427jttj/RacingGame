@@ -14,6 +14,7 @@ export class CountdownState {
 
   enter() {
     this.time = 0;
+    this.game.pedals.show();
   }
 
   update(dt) {

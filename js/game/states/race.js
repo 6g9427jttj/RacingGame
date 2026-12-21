@@ -1,48 +1,64 @@
-// Race placeholder. The road is now the real track and renderer (Part 3); the driving itself is
-// still a stand-in: constant speed, steering slides the car sideways. Parts 4-5 replace it with the
-// car model and the race rules.
+// Race screen. Part 4: the car drives for real (physics, chase camera, brake pad, off-road shake).
+// For now the race is one lap on your own; rivals, laps and rules come in Part 5.
 
-import { clamp } from '../../core/math.js';
+import { debug } from '../../core/debug.js';
+import { CAR_WIDTH, createCarArt, drawCar } from '../../render/car-art.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
+import { ChaseCamera } from '../camera.js';
+import { Car } from '../car.js';
 
-const DURATION = 15; // seconds until the placeholder race ends by itself
-const SPEED = 7200; // placeholder speed in world units per second (36 segments per second)
-const STEER_RATE = 1.6; // road half-widths per second at full steering
+const DISPLAY_TOP_SPEED = 240; // what top speed reads as on the speedometer (km/h)
+const SHAKE_ZOOM = 1.02; // the picture is enlarged slightly while shaking so the edges never show a gap
 
 export class RaceState {
   constructor(game) {
     this.game = game;
+    this.car = new Car();
+    this.car.params = game.tuning; // shared object: the tuning panel edits it live
+    this.camera = new ChaseCamera();
+    this.art = null;
     this.reset();
   }
 
   reset() {
     this.time = 0;
-    this.distance = 0;
-    this.carX = 0; // -1 .. 1 across the road
-    this.prevCarX = 0;
-    this.prevDistance = 0;
+    this.car.reset();
+    this.camera.snap(0);
+    this.prev = { z: 0, x: 0 };
   }
 
   enter() {
     this.reset();
+    this.game.pedals.show();
     const { world } = this.game;
     if (world) {
       world.offsets.sky = 0;
       world.offsets.hills.fill(0);
     }
+    this.art ??= createCarArt('red');
+  }
+
+  exit() {
+    this.game.pedals.hide();
   }
 
   update(dt) {
-    this.prevCarX = this.carX;
-    this.prevDistance = this.distance;
+    const { world, input, tuning } = this.game;
+    if (!world) {
+      this.game.states.change('menu');
+      return;
+    }
+    const { car } = this;
+    this.prev.z = car.z;
+    this.prev.x = car.x;
 
-    const step = SPEED * dt;
-    this.game.world?.advance(this.distance, step);
+    car.update(dt, input, world.track);
+    world.advance(this.prev.z - world.renderer.playerZ, car.z - this.prev.z);
+    this.camera.lag = tuning.cameraLag;
+    this.camera.update(dt, car.x);
     this.time += dt;
-    this.distance += step;
-    this.carX = clamp(this.carX + this.game.input.steer * STEER_RATE * dt, -1, 1);
 
-    if (this.time >= DURATION) this.finish();
+    if (car.z >= world.track.length) this.finish();
   }
 
   tap(x) {
@@ -51,42 +67,52 @@ export class RaceState {
   }
 
   finish() {
-    this.game.states.change('results', { time: this.time, distance: this.distance });
+    this.game.states.change('results', { time: this.time, distance: this.car.z });
   }
 
   render(ctx, alpha) {
-    const { viewport } = this.game;
+    const { viewport, world, input, tuning } = this.game;
     const { width, height, safe } = viewport;
-    const carX = this.prevCarX + (this.carX - this.prevCarX) * alpha;
-    const distance = this.prevDistance + (this.distance - this.prevDistance) * alpha;
-    const steer = this.game.input.steer;
+    const { car } = this;
     const centerX = width / 2;
+    const steer = input.steer;
 
-    const { world } = this.game;
-    if (world) {
-      world.render(ctx, viewport, distance, carX);
-    } else {
+    if (!world) {
       fillVerticalGradient(ctx, 0, 0, width, height, '#4aa3ff', '#2e8b4a');
+      return;
     }
 
-    // Car: a simple block that leans with the steering input. The camera follows the car sideways,
-    // so it always sits at the horizontal centre and the road moves underneath it.
-    const carY = height - 36;
-    ctx.save();
-    ctx.translate(centerX, carY);
-    ctx.rotate(steer * 0.12);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-    roundedRect(ctx, -38, 10, 76, 12, 6);
-    ctx.fill();
-    ctx.fillStyle = '#ff4d4d';
-    roundedRect(ctx, -34, -22, 68, 44, 8);
-    ctx.fill();
-    ctx.fillStyle = '#1b1f2b';
-    roundedRect(ctx, -26, -14, 52, 14, 4);
-    ctx.fill();
-    ctx.restore();
+    const z = this.prev.z + (car.z - this.prev.z) * alpha;
+    const carX = this.prev.x + (car.x - this.prev.x) * alpha;
+    const camX = this.camera.at(alpha);
+    const percent = car.speedPercent;
 
-    // HUD: steering meter and timer.
+    // Off the road the whole picture judders; the harder the faster you go.
+    const shaking = car.offRoad && percent > 0.05;
+    if (shaking) {
+      const amount = 1 + 2.5 * percent;
+      ctx.save();
+      ctx.translate(width / 2 + Math.sin(this.time * 83) * amount, height / 2 + Math.sin(this.time * 61 + 1) * amount);
+      ctx.scale(SHAKE_ZOOM, SHAKE_ZOOM);
+      ctx.translate(-width / 2, -height / 2);
+    }
+    world.render(ctx, viewport, z - world.renderer.playerZ, camX);
+    if (shaking) ctx.restore();
+
+    // The car sits where the road meets the bottom of the screen; the camera lags behind it
+    // sideways, so steering shifts the car across the screen before the view catches up.
+    const view = world.renderer.view;
+    const perUnit = view.unit / view.cameraHeight; // screen units per world unit at the car's distance
+    const half = world.track.roadWidth / 2;
+    const bounce =
+      Math.sin(this.time * 47) * 0.8 * percent + (car.offRoad ? Math.sin(this.time * 93) * 2.4 * percent : 0);
+    drawCar(ctx, this.art, view.cx + (carX - camX) * half * perUnit, height - 10, CAR_WIDTH * perUnit, {
+      lean: car.lean,
+      bounce,
+      braking: car.braking,
+    });
+
+    // HUD (a proper one comes in Part 6): steering meter, timer, speed.
     const meterWidth = 200;
     const meterX = centerX - meterWidth / 2;
     const meterY = safe.top + 18;
@@ -108,5 +134,16 @@ export class RaceState {
       weight: 500,
       color: '#e8ecf4',
     });
+    const kmh = Math.round((car.speed / tuning.maxSpeed) * DISPLAY_TOP_SPEED);
+    drawText(ctx, String(kmh), centerX + 110, height - 24, { size: 30, align: 'right' });
+    drawText(ctx, 'km/h', centerX + 116, height - 24, { size: 13, align: 'left', weight: 500, color: '#e8ecf4' });
+    if (car.offRoad) {
+      drawText(ctx, 'OFF ROAD', centerX, safe.top + 52, { size: 14, color: '#ffb86b' });
+    }
+
+    debug.set('speed', `${Math.round(car.speed)} (${Math.round(percent * 100)}%)`);
+    debug.set('x', car.x.toFixed(2));
+    debug.set('push', car.push.toFixed(2));
+    debug.set('lap z', `${Math.round(car.z)} / ${world.track.length}`);
   }
 }

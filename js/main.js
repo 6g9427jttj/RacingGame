@@ -20,4 +20,9 @@ const game = new Game({
 if (params.get('debug') === '1') window.__game = game;
 
 game.start();
+
+// ?tune=1 adds a panel with sliders for the driving feel (loaded only when asked for).
+if (params.get('tune') === '1') {
+  import('./game/tuning-panel.js').then((module) => module.createTuningPanel(game));
+}
 console.log('RacingGame booted');

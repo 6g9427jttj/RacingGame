@@ -14,6 +14,7 @@ export class ResultsState {
   enter(stats = {}) {
     this.stats = { time: 0, distance: 0, ...stats };
     this.time = 0;
+    this.game.pedals.hide();
   }
 
   update(dt) {
