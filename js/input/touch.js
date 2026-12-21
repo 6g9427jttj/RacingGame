@@ -23,9 +23,11 @@ export class TouchControls {
     this.root.className = 'touchpad';
     this.root.hidden = true;
 
-    const steer = this.#group('steer', buttons.filter((b) => STEER_BUTTONS.includes(b)));
-    const pedals = this.#group('pedals', buttons.filter((b) => PEDAL_BUTTONS.includes(b)));
-    this.root.append(steer, pedals);
+    const groups = [
+      this.#group('steer', buttons.filter((b) => STEER_BUTTONS.includes(b))),
+      this.#group('pedals', buttons.filter((b) => PEDAL_BUTTONS.includes(b))),
+    ].filter((group) => group.childElementCount > 0);
+    this.root.append(...groups);
     container.append(this.root);
   }
 

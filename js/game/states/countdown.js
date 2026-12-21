@@ -1,0 +1,47 @@
+// 3-2-1-GO. The phone is calibrated at the end, so whatever pose the player holds when the race
+// starts is "straight ahead".
+
+import { drawText, fillVerticalGradient } from '../../render/ui.js';
+
+const STEP_SECONDS = 0.8;
+const LABELS = ['3', '2', '1', 'GO!'];
+
+export class CountdownState {
+  constructor(game) {
+    this.game = game;
+    this.time = 0;
+  }
+
+  enter() {
+    this.time = 0;
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (this.time >= LABELS.length * STEP_SECONDS) {
+      this.game.tilt.calibrate(); // returns false if there is no sensor; the race still starts
+      this.game.states.change('race');
+    }
+  }
+
+  render(ctx) {
+    const { width, height } = this.game.viewport;
+    fillVerticalGradient(ctx, 0, 0, width, height, '#0b0d12', '#1a2036');
+
+    const index = Math.min(LABELS.length - 1, Math.floor(this.time / STEP_SECONDS));
+    const local = (this.time % STEP_SECONDS) / STEP_SECONDS;
+    const size = 120 * (1.15 - 0.3 * local);
+    ctx.globalAlpha = 1 - 0.5 * local;
+    drawText(ctx, LABELS[index], width / 2, height * 0.45, {
+      size,
+      color: index === LABELS.length - 1 ? '#5dff8a' : '#e8ecf4',
+    });
+    ctx.globalAlpha = 1;
+
+    drawText(ctx, 'Hold the phone the way you want to drive', width / 2, height * 0.78, {
+      size: 16,
+      weight: 500,
+      color: '#9aa3b8',
+    });
+  }
+}

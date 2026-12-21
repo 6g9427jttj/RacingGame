@@ -174,6 +174,13 @@ export const debug = {
     else values.set(key, value);
   },
 
+  /** Redraws the panel right now (used when frames are not being rendered, e.g. while paused). */
+  refresh() {
+    lastRefresh = 0;
+    fps = 0;
+    refresh(performance.now());
+  },
+
   log(...args) {
     addLog('log', args);
     console.log(...args);

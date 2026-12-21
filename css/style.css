@@ -49,6 +49,72 @@ body {
   background: var(--bg);
 }
 
+/* ---------- Full-screen overlays: rotate hint, pause ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 16px)
+    calc(var(--safe-left) + 24px);
+  background: rgba(11, 13, 18, 0.94);
+  text-align: center;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+/* The rotate hint replaces the game entirely; the pause overlay stays see-through. */
+#rotateOverlay {
+  background: var(--bg);
+}
+
+.overlay__icon {
+  font-size: 72px;
+  line-height: 1;
+  animation: overlay-turn 2.4s ease-in-out infinite;
+}
+
+.overlay__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.overlay__text {
+  margin: 0;
+  font-size: 16px;
+  color: #c3cadb;
+}
+
+.overlay__text--dim {
+  font-size: 13px;
+  color: #7c859b;
+}
+
+@keyframes overlay-turn {
+  0%,
+  15% {
+    transform: rotate(0deg);
+  }
+  55%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay__icon {
+    animation: none;
+  }
+}
+
 /* ---------- On-screen touch controls (js/input/touch.js) ---------- */
 
 .touchpad {
@@ -71,6 +137,12 @@ body {
 .touchpad__group {
   display: flex;
   gap: 12px;
+}
+
+/* Only steering buttons: put one under each thumb. With pedals added later, steering stays left. */
+.touchpad__group:only-child {
+  width: 100%;
+  justify-content: space-between;
 }
 
 .touchpad__btn {

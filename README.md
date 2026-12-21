@@ -2,7 +2,7 @@
 
 A racing game for phones, built as a plain HTML5 / CSS / JavaScript web app. You steer by tilting your phone like a steering wheel. No frameworks, no build step.
 
-**Status:** under construction. See [docs/PLAN.md](docs/PLAN.md) for the plan and the progress checklist.
+**Status:** in development. See [docs/PLAN.md](docs/PLAN.md) for the plan and the progress checklist.
 
 ## Play
 
@@ -31,7 +31,7 @@ python3 -m http.server 8080
 # then open http://localhost:8080 on the same computer
 ```
 
-`localhost` counts as a secure context, so everything works on the desktop (use the keyboard: arrow keys).
+`localhost` counts as a secure context, so everything works on the desktop (use the keyboard: arrow keys or A/D, Enter to start). The game wants a landscape window; add `?anyorientation=1` to the URL to develop in a tall window.
 
 **Testing on a phone:** motion sensors only work on HTTPS pages, so a plain `http://<computer-ip>:8080` address will not give you tilt steering. Use the GitHub Pages deployment (push, wait a minute, reload), or an HTTPS tunnel to your local server.
 
@@ -45,13 +45,14 @@ Add `?debug=1` to the URL, or triple-tap the top-left corner of the screen. It s
 index.html            page shell
 css/style.css         base styles (full-screen, no scroll/zoom)
 js/main.js            entry point
-js/core/              engine pieces: debug overlay, math and storage helpers (loop, state machine later)
+js/core/              engine pieces: game loop, state machine, canvas viewport, debug overlay, helpers
 js/input/             tilt, keyboard, touch, and the combined InputManager
 js/lab/ + lab/        developer test pages (tilt lab)
-js/game/              track, car, AI, race rules (Parts 3-5)
-js/render/            road, sprites, HUD (Parts 3, 6)
+js/game/              the Game class and its screens (js/game/states); track, car, AI, rules in Parts 3-5
+js/render/            drawing helpers now; road, sprites, HUD in Parts 3, 6
 js/audio/             Web Audio (Part 7)
 tracks/               track data as JSON (Part 3+)
+tests/                unit tests (run with `npm test`; needs Node 20+, no packages to install)
 docs/PLAN.md          plan, decisions, progress checklist
 ```
 

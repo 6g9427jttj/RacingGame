@@ -15,6 +15,18 @@
 <body>
   <main id="app">
     <canvas id="game" aria-label="Racing game"></canvas>
+
+    <div class="overlay" id="rotateOverlay" hidden>
+      <div class="overlay__icon" aria-hidden="true">⟳</div>
+      <p class="overlay__title">Rotate your phone</p>
+      <p class="overlay__text">Hold it sideways, like a steering wheel.</p>
+      <p class="overlay__text overlay__text--dim">If nothing happens, turn off your phone’s rotation lock.</p>
+    </div>
+
+    <div class="overlay" id="pauseOverlay" hidden>
+      <p class="overlay__title">Paused</p>
+      <p class="overlay__text">Tap to continue</p>
+    </div>
   </main>
   <noscript>RacingGame needs JavaScript enabled.</noscript>
   <script type="module" src="js/main.js"></script>
