@@ -38,6 +38,16 @@ export class Viewport {
     this.resize();
   }
 
+  /** Caps the canvas resolution (device pixels per CSS pixel). Lower = faster, softer image. */
+  setMaxDpr(value) {
+    this.#maxDpr = Math.max(0.5, value);
+    return this.resize();
+  }
+
+  get maxDpr() {
+    return this.#maxDpr;
+  }
+
   /** Re-measure the window. Call on resize/orientation changes. Returns true if anything changed. */
   resize() {
     const canvas = this.#canvas;

@@ -12,6 +12,8 @@ const game = new Game({
   pauseOverlay: document.getElementById('pauseOverlay'),
   // ?anyorientation=1 lets you develop in a portrait-shaped desktop window.
   allowAnyOrientation: params.get('anyorientation') === '1',
+  // ?track=desert picks a track by id (see tracks/index.json).
+  trackId: params.get('track'),
 });
 
 // Handy for poking at the game from the console when the debug overlay is on.

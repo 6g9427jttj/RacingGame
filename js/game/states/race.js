@@ -1,12 +1,13 @@
-// Race placeholder. It exists to prove the engine shell (fixed-step simulation, interpolated
-// rendering, input, scaling). Parts 3-5 replace it with the real track, car and rules.
+// Race placeholder. The road is now the real track and renderer (Part 3); the driving itself is
+// still a stand-in: constant speed, steering slides the car sideways. Parts 4-5 replace it with the
+// car model and the race rules.
 
 import { clamp } from '../../core/math.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
 
 const DURATION = 15; // seconds until the placeholder race ends by itself
-const SPEED = 60; // placeholder world units per second
-const STEER_RATE = 1.6; // road widths per second at full steering
+const SPEED = 7200; // placeholder speed in world units per second (36 segments per second)
+const STEER_RATE = 1.6; // road half-widths per second at full steering
 
 export class RaceState {
   constructor(game) {
@@ -24,14 +25,21 @@ export class RaceState {
 
   enter() {
     this.reset();
+    const { world } = this.game;
+    if (world) {
+      world.offsets.sky = 0;
+      world.offsets.hills.fill(0);
+    }
   }
 
   update(dt) {
     this.prevCarX = this.carX;
     this.prevDistance = this.distance;
 
+    const step = SPEED * dt;
+    this.game.world?.advance(this.distance, step);
     this.time += dt;
-    this.distance += SPEED * dt;
+    this.distance += step;
     this.carX = clamp(this.carX + this.game.input.steer * STEER_RATE * dt, -1, 1);
 
     if (this.time >= DURATION) this.finish();
@@ -47,53 +55,29 @@ export class RaceState {
   }
 
   render(ctx, alpha) {
-    const { width, height, safe } = this.game.viewport;
+    const { viewport } = this.game;
+    const { width, height, safe } = viewport;
     const carX = this.prevCarX + (this.carX - this.prevCarX) * alpha;
     const distance = this.prevDistance + (this.distance - this.prevDistance) * alpha;
-
-    const horizon = height * 0.42;
-    fillVerticalGradient(ctx, 0, 0, width, horizon, '#4aa3ff', '#bfe3ff');
-    ctx.fillStyle = '#2e8b4a';
-    ctx.fillRect(0, horizon, width, height - horizon);
-
-    // Road: a trapezoid from the horizon to the bottom edge.
+    const steer = this.game.input.steer;
     const centerX = width / 2;
-    const roadBottom = width * 0.62;
-    const roadTop = width * 0.03;
-    ctx.fillStyle = '#4a4e58';
-    ctx.beginPath();
-    ctx.moveTo(centerX - roadTop, horizon);
-    ctx.lineTo(centerX + roadTop, horizon);
-    ctx.lineTo(centerX + roadBottom, height);
-    ctx.lineTo(centerX - roadBottom, height);
-    ctx.closePath();
-    ctx.fill();
 
-    // Scrolling centre dashes, spaced by perspective.
-    ctx.fillStyle = '#f2f2f2';
-    const dashes = 14;
-    for (let i = 0; i < dashes; i += 1) {
-      const t0 = (i + ((distance / 20) % 1)) / dashes;
-      const t1 = t0 + 0.5 / dashes;
-      const y0 = horizon + (height - horizon) * t0 * t0;
-      const y1 = horizon + (height - horizon) * Math.min(1, t1) ** 2;
-      const w0 = roadTop + (roadBottom - roadTop) * t0 * t0 * 0.03 + 0.5;
-      const w1 = roadTop + (roadBottom - roadTop) * Math.min(1, t1) ** 2 * 0.03 + 0.5;
-      ctx.beginPath();
-      ctx.moveTo(centerX - w0, y0);
-      ctx.lineTo(centerX + w0, y0);
-      ctx.lineTo(centerX + w1, y1);
-      ctx.lineTo(centerX - w1, y1);
-      ctx.closePath();
-      ctx.fill();
+    const { world } = this.game;
+    if (world) {
+      world.render(ctx, viewport, distance, carX);
+    } else {
+      fillVerticalGradient(ctx, 0, 0, width, height, '#4aa3ff', '#2e8b4a');
     }
 
-    // Car: a simple block that leans with the steering input.
-    const carScreenX = centerX + carX * roadBottom * 0.6;
-    const carY = height - 70;
+    // Car: a simple block that leans with the steering input. The camera follows the car sideways,
+    // so it always sits at the horizontal centre and the road moves underneath it.
+    const carY = height - 36;
     ctx.save();
-    ctx.translate(carScreenX, carY);
-    ctx.rotate(this.game.input.steer * 0.12);
+    ctx.translate(centerX, carY);
+    ctx.rotate(steer * 0.12);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    roundedRect(ctx, -38, 10, 76, 12, 6);
+    ctx.fill();
     ctx.fillStyle = '#ff4d4d';
     roundedRect(ctx, -34, -22, 68, 44, 8);
     ctx.fill();
@@ -109,9 +93,8 @@ export class RaceState {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     roundedRect(ctx, meterX, meterY, meterWidth, 10, 5);
     ctx.fill();
-    const steer = this.game.input.steer;
     ctx.fillStyle = '#ff4d4d';
-    ctx.fillRect(centerX + Math.min(0, steer) * meterWidth / 2, meterY, Math.abs(steer) * meterWidth / 2, 10);
+    ctx.fillRect(centerX + (Math.min(0, steer) * meterWidth) / 2, meterY, (Math.abs(steer) * meterWidth) / 2, 10);
     ctx.fillStyle = '#fff';
     ctx.fillRect(centerX - 1, meterY - 2, 2, 14);
 

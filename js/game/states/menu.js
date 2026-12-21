@@ -25,10 +25,20 @@ export class MenuState {
 
     drawText(ctx, 'RacingGame', width / 2, height * 0.3, { size: 54 });
 
+    const { world, worldError } = this.game;
     const pulse = 0.55 + 0.45 * Math.sin(this.time * 4);
-    ctx.globalAlpha = this.busy ? 0.4 : pulse;
-    drawText(ctx, this.busy ? 'Starting…' : 'Tap to start', width / 2, height * 0.52, { size: 28 });
-    ctx.globalAlpha = 1;
+    if (worldError) {
+      drawText(ctx, 'Could not load the track', width / 2, height * 0.5, { size: 24, color: '#ff9a9a' });
+      drawText(ctx, worldError.message, width / 2, height * 0.58, { size: 13, weight: 500, color: '#9aa3b8' });
+    } else if (!world) {
+      ctx.globalAlpha = pulse;
+      drawText(ctx, 'Loading track…', width / 2, height * 0.52, { size: 24 });
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = this.busy ? 0.4 : pulse;
+      drawText(ctx, this.busy ? 'Starting…' : 'Tap to start', width / 2, height * 0.52, { size: 28 });
+      ctx.globalAlpha = 1;
+    }
 
     drawText(ctx, 'Hold your phone in landscape like a steering wheel', width / 2, height * 0.7, {
       size: 16,
@@ -53,7 +63,7 @@ export class MenuState {
   }
 
   async tap() {
-    if (this.busy) return;
+    if (this.busy || !this.game.world) return;
     this.busy = true;
     // Must stay synchronous up to the permission request inside enable().
     await this.game.enableSteering();

@@ -9,6 +9,7 @@ import { storage } from '../core/storage.js';
 import { TiltInput } from '../input/tilt.js';
 import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
+import { loadWorld } from './world.js';
 import { InputManager } from '../input/input.js';
 import { MenuState } from './states/menu.js';
 import { CountdownState } from './states/countdown.js';
@@ -18,8 +19,12 @@ import { ResultsState } from './states/results.js';
 const TILT_STATUSES_NEEDING_FALLBACK = new Set(['unsupported', 'insecure', 'denied', 'no-data']);
 
 export class Game {
-  constructor({ canvas, rotateOverlay = null, pauseOverlay = null, allowAnyOrientation = false }) {
+  constructor({ canvas, rotateOverlay = null, pauseOverlay = null, allowAnyOrientation = false, trackId = null }) {
     this.canvas = canvas;
+    this.trackId = trackId;
+    /** The loaded track and its renderer, or null while loading / if loading failed. */
+    this.world = null;
+    this.worldError = null;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.viewport = new Viewport(canvas);
     this.rotateOverlay = rotateOverlay;
@@ -51,7 +56,22 @@ export class Game {
     this.#bindEvents();
   }
 
+  /** Loads a track by id (default track when omitted). Safe to call again to switch tracks. */
+  async loadWorld(id = this.trackId) {
+    this.world = null;
+    this.worldError = null;
+    try {
+      this.world = await loadWorld(id);
+      debug.log(`track loaded: ${this.world.track.name}`);
+    } catch (error) {
+      this.worldError = error;
+      debug.log(`track failed: ${error.message}`);
+    }
+    return this.world;
+  }
+
   start() {
+    this.loadWorld();
     this.#checkOrientation();
     this.viewport.resize();
     this.states.change('menu');

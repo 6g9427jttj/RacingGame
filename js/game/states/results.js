@@ -34,7 +34,7 @@ export class ResultsState {
 
     drawText(ctx, 'Finished', width / 2, height * 0.25, { size: 48 });
     drawText(ctx, `Time ${this.stats.time.toFixed(1)} s`, width / 2, height * 0.45, { size: 26 });
-    drawText(ctx, `Distance ${Math.round(this.stats.distance)} m`, width / 2, height * 0.55, {
+    drawText(ctx, `Distance ${Math.round(this.stats.distance / 100)} m`, width / 2, height * 0.55, {
       size: 20,
       weight: 500,
       color: '#9aa3b8',

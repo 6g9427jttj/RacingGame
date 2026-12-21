@@ -26,7 +26,14 @@ export class CountdownState {
 
   render(ctx) {
     const { width, height } = this.game.viewport;
-    fillVerticalGradient(ctx, 0, 0, width, height, '#0b0d12', '#1a2036');
+    const { world } = this.game;
+    if (world) {
+      world.render(ctx, this.game.viewport, 0, 0);
+      ctx.fillStyle = 'rgba(11, 13, 18, 0.45)';
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      fillVerticalGradient(ctx, 0, 0, width, height, '#0b0d12', '#1a2036');
+    }
 
     const index = Math.min(LABELS.length - 1, Math.floor(this.time / STEP_SECONDS));
     const local = (this.time % STEP_SECONDS) / STEP_SECONDS;

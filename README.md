@@ -24,6 +24,12 @@ Open it on your phone, hold it in landscape, and tap to enable steering.
 
 If your phone has rotation lock on, the page stays in portrait and the lab shows a warning; turn the lock off.
 
+## Track lab (look at the road and check performance)
+
+`https://6g9427jttj.github.io/RacingGame/lab/track.html`
+
+Flies through a track automatically. The panel shows how long drawing takes on your device and has sliders for speed, draw distance and resolution. Options in the address: `?track=desert`, `?dpr=1.5`, `?speed=9000`, `?distance=300`. Add `?track=desert` to the game's own address to race on that track. Track format: [docs/TRACK_FORMAT.md](docs/TRACK_FORMAT.md).
+
 ## Run locally
 
 ```bash
@@ -47,13 +53,14 @@ css/style.css         base styles (full-screen, no scroll/zoom)
 js/main.js            entry point
 js/core/              engine pieces: game loop, state machine, canvas viewport, debug overlay, helpers
 js/input/             tilt, keyboard, touch, and the combined InputManager
-js/lab/ + lab/        developer test pages (tilt lab)
-js/game/              the Game class and its screens (js/game/states); track, car, AI, rules in Parts 3-5
-js/render/            drawing helpers now; road, sprites, HUD in Parts 3, 6
+js/lab/ + lab/        developer test pages (tilt lab, track lab)
+js/game/              the Game class and its screens (js/game/states), track building, world; car, AI, rules in Parts 4-5
+js/render/            road, background, sprites, themes, drawing helpers; HUD in Part 6
 js/audio/             Web Audio (Part 7)
-tracks/               track data as JSON (Part 3+)
+tracks/               track data as JSON (see docs/TRACK_FORMAT.md)
 tests/                unit tests (run with `npm test`; needs Node 20+, no packages to install)
 docs/PLAN.md          plan, decisions, progress checklist
+docs/TRACK_FORMAT.md  how to write a track
 ```
 
 Folders are added as the part that needs them is built.

@@ -1,0 +1,7 @@
+{
+  "default": "forest",
+  "tracks": [
+    { "id": "forest", "file": "forest.json", "name": "Pine valley" },
+    { "id": "desert", "file": "desert.json", "name": "Dune run" }
+  ]
+}

@@ -213,3 +213,46 @@
   font-size: 12px;
   line-height: 1.45;
 }
+
+/* ---- track lab: full-screen canvas with a floating, collapsible panel ---- */
+
+.trackpanel {
+  position: fixed;
+  top: calc(var(--safe-top) + 8px);
+  left: calc(var(--safe-left) + 8px);
+  width: min(300px, 44vw);
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 16px);
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(11, 13, 18, 0.82);
+  backdrop-filter: blur(6px);
+  touch-action: pan-y;
+  font-size: 13px;
+}
+
+.trackpanel__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.trackpanel__bar strong {
+  flex: 1;
+}
+
+.trackpanel__body[hidden] {
+  display: none;
+}
+
+.btn--small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* The track lab has no #app wrapper, so the canvas is pinned to the window itself. */
+body > #game {
+  position: fixed;
+  inset: 0;
+}
