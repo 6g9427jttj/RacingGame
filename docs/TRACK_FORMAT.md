@@ -45,10 +45,10 @@ Every section ends exactly at its target height, so the loop closes cleanly. A s
   "chance": 0.85, "scaleMin": 0.9, "scaleMax": 1.5, "from": 0, "to": 1500, "jitter": 1 }
 ```
 
-- `sprite`: one of `pine`, `oak`, `bush`, `rock`, `cactus`, `sign_left`, `sign_right`, `billboard`.
+- `sprite`: one of `pine`, `oak`, `bush`, `rock`, `cactus`, `sign_left`, `sign_right`, `billboard`, `gantry` (the start/finish banner over the road, only used as a prop at segment 0). Everything except `bush` and `gantry` is solid: the car crashes into it.
 - `every`: try one slot every N segments (default 4). `chance`: probability a slot is used (default 1). `jitter`: random shift along the road, in segments.
 - `side`: `both` (default), `left` or `right`.
-- `offset` and `spread`: distance from the road centre in half-road-widths. `offset` 1 is the road edge; the sprite sits at `offset + random * spread`. Keep `offset` at 1.15 or more so nothing grows out of the rumble strip.
+- `offset` and `spread`: distance from the road centre in half-road-widths. `offset` 1 is the road edge; the sprite sits at `offset + random * spread`. Keep `offset` at 1.15 or more so nothing grows out of the rumble strip, and far enough out that a solid object's collision zone does not reach the road: a test checks that every solid object stays clear of the road up to `|x| = 0.95` (a big rock needs `offset` of about 1.5).
 - `scaleMin`, `scaleMax`: size multiplier range. `from`, `to`: segment range.
 
 `props` places single objects exactly:
@@ -57,7 +57,7 @@ Every section ends exactly at its target height, so the loop closes cleanly. A s
 { "sprite": "billboard", "at": 14, "offset": -2.1, "scale": 1.1 }
 ```
 
-`at` is the segment number, `offset` is signed (negative = left of the road).
+`at` is the segment number, `offset` is signed (negative = left of the road). Put `{ "sprite": "gantry", "at": 0, "offset": 0 }` in `props` to draw the start/finish banner at the line.
 
 `autoSigns` puts a warning sign before every bend that is hard enough, on the outside of the bend, pointing the way the road turns:
 

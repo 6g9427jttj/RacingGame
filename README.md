@@ -36,6 +36,10 @@ Flies through a track automatically. The panel shows how long drawing takes on y
 - **Gas:** hold the GAS button, bottom-right (keyboard: Up arrow or W). The car only moves while the gas is down.
 - **Brake:** hold the BRAKE button, bottom-left (keyboard: Space, Down arrow or S). Brake wins over gas.
 
+## The race
+
+Three laps of the track (a track can set its own number with `"laps"`). The lap counter and lap time are at the top right; each finished lap shows its time and whether it was your best. Trees, rocks, cacti and signs are solid: hitting one costs most of your speed. After the last lap the car brakes to a stop by itself, then the results show every lap. Your best race time and best lap per track are remembered on the device.
+
 ## Tuning the driving feel
 
 Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, how fast the car turns, how quickly it straightens out, off-road slowdown, camera lag and how strongly the background moves. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
