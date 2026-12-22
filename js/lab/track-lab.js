@@ -156,7 +156,6 @@ function update(dt) {
   state.prevPosition = state.position;
   state.time += dt;
   const distance = state.speed * dt;
-  world.advance(state.position, distance);
   state.position = (state.position + distance) % world.track.length;
   if (state.position < state.prevPosition) state.prevPosition -= world.track.length;
 }
@@ -170,8 +169,12 @@ function render(alpha) {
     return;
   }
   const position = state.prevPosition + (state.position - state.prevPosition) * alpha;
+  // The sway moves the camera left and right and turns it the way a car would while doing that.
   const x = state.sweep ? Math.sin(state.time * 0.7) * 0.6 : state.x;
-  world.render(ctx, viewport, position, x);
+  const sideways = state.sweep ? Math.cos(state.time * 0.7) * 0.42 : 0; // road half-widths per second
+  const half = world.track.roadWidth / 2;
+  const yaw = state.speed > 500 ? Math.asin(clamp((sideways * half) / state.speed, -1, 1)) : 0;
+  world.render(ctx, viewport, position, x, yaw);
   state.frameMs += (world.renderer.stats.ms - state.frameMs) * 0.1;
   debug.set('draw ms', state.frameMs.toFixed(2));
   debug.frame();

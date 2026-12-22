@@ -145,21 +145,15 @@ body {
   justify-content: space-between;
 }
 
-/* The brake pad is separate from the steering pad: it stays visible while tilt steers. It sits under
-   the right thumb, and moves up when the steering buttons are showing so the two never overlap. */
-.touchpad--pedals {
-  justify-content: flex-end;
-}
-
-.touchpad--pedals .touchpad__group:only-child {
-  width: auto;
-}
-
+/* The pedal pad is separate from the steering pad: it stays visible while tilt steers, brake under the
+   left thumb and gas under the right. When the steering buttons are showing it moves up so the two
+   never overlap. */
 .touchpad--steer:not([hidden]) ~ .touchpad--pedals {
   padding-bottom: calc(var(--safe-bottom) + 108px);
 }
 
-.touchpad__btn--brake {
+.touchpad .touchpad__btn--brake,
+.touchpad .touchpad__btn--gas {
   min-width: 96px;
   height: 96px;
   border-radius: 48px;
@@ -167,8 +161,12 @@ body {
   letter-spacing: 0.04em;
 }
 
-.touchpad__btn--brake.is-down {
+.touchpad .touchpad__btn--brake.is-down {
   background: rgba(255, 77, 77, 0.75);
+}
+
+.touchpad .touchpad__btn--gas.is-down {
+  background: rgba(60, 200, 110, 0.75);
 }
 
 .touchpad__btn {

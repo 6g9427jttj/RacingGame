@@ -138,3 +138,49 @@ test('steering moves the road the opposite way on screen', () => {
   const firstQuadX = (ctx) => ctx.__calls.log.find((entry) => entry[0] === 'moveTo' && entry[2] > 300)?.[1];
   assert.ok(firstQuadX(right.ctx) < firstQuadX(left.ctx), 'camera right of centre shows the road further left');
 });
+
+// ---- camera yaw and the ground fill -----------------------------------------------------------
+
+function roadXs(ctx) {
+  return ctx.__calls.log.filter((entry) => entry[0] === 'moveTo').map((entry) => entry[1]);
+}
+
+function drawYawed(yaw, definition = { sections: [{ hold: 300 }] }) {
+  const track = buildTrack(definition);
+  const renderer = new RoadRenderer({ drawDistance: 200 });
+  const ctx = mockContext();
+  renderer.render(ctx, viewport, {
+    track, position: 0, x: 0, yaw, theme: getTheme(track.theme), sprites: null, background: stubBackground, offsets: { sky: 0, hills: [0, 0] },
+  });
+  return ctx;
+}
+
+test('turning the camera shifts everything sideways by the same amount, to the opposite side', () => {
+  const view = makeView(viewport);
+  const straight = roadXs(drawYawed(0));
+  for (const yaw of [0.05, -0.12, 0.3]) {
+    const turned = roadXs(drawYawed(yaw));
+    const expected = -view.cameraDepth * view.unit * Math.tan(yaw);
+    assert.equal(turned.length, straight.length);
+    turned.forEach((value, i) => near(value - straight[i], expected, 1e-6));
+  }
+});
+
+test('the ground is filled from the horizon or from the top of the road, whichever is higher', () => {
+  // Climbing a long steep hill puts the end of the road well above the horizon line. The ground colour
+  // must reach up to there, or the dark stripes would be drawn over sky and the light ones left see-through.
+  const hill = { sections: [{ hold: 20 }, { enter: 40, hold: 60, leave: 40, hill: 60 }, { hold: 200 }], closeLoop: false };
+  const view = makeView(viewport);
+  const { ctx } = draw(hill, { position: 30 * 200, withSprites: false });
+  const fills = ctx.__calls.log.filter((entry) => entry[0] === 'fillRect' && entry[3] === viewport.width && entry[2] + entry[4] === viewport.height);
+  assert.ok(fills.length > 0, 'a ground fill that reaches the bottom of the screen exists');
+  const groundTop = fills[0][2];
+  const roadTops = ctx.__calls.log.filter((e) => e[0] === 'moveTo' || e[0] === 'lineTo').map((e) => e[2]);
+  assert.ok(groundTop <= Math.min(...roadTops), `ground starts at ${groundTop}, road reaches up to ${Math.min(...roadTops)}`);
+  assert.ok(groundTop <= view.cy - 1 + 1e-9);
+
+  // and on flat land it starts at the horizon
+  const flat = draw({ sections: [{ hold: 600 }] }, { withSprites: false });
+  const flatFill = flat.ctx.__calls.log.find((entry) => entry[0] === 'fillRect' && entry[3] === viewport.width && entry[2] + entry[4] === viewport.height);
+  near(flatFill[2], view.cy - 1);
+});

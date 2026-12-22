@@ -125,9 +125,10 @@ export function createCarArt(colorName = 'red', quality = 2) {
 
 /**
  * Draws the car with its feet (the bottom edge) at (x, y).
- * state: { lean (-1..1), bounce (logical units, +down), braking, offRoad }
+ * state: { lean (steering, -1..1), yaw (radians the car is turned away from the camera's view, so
+ * positive = pointing to the right), bounce (screen units, +down), braking }
  */
-export function drawCar(ctx, art, x, y, width, { lean = 0, bounce = 0, braking = false } = {}) {
+export function drawCar(ctx, art, x, y, width, { lean = 0, yaw = 0, bounce = 0, braking = false } = {}) {
   const height = width * (CAR_TEXTURE.height / CAR_TEXTURE.width);
 
   // Shadow stays on the ground while the body bounces and leans.
@@ -139,6 +140,10 @@ export function drawCar(ctx, art, x, y, width, { lean = 0, bounce = 0, braking =
   ctx.save();
   ctx.translate(x + lean * width * 0.03, y + bounce);
   ctx.rotate(lean * 0.05);
+  // A car turned away from the view is seen slightly from the side: narrower, with the top leaning
+  // away from the way it points. A cheap stand-in for a rotated 3D model.
+  const turned = Math.max(-0.5, Math.min(0.5, yaw));
+  ctx.transform(Math.cos(turned), 0, -Math.sin(turned) * 0.5, 1, 0, 0);
   ctx.drawImage(art, -width / 2, -height, width, height);
 
   if (braking) {

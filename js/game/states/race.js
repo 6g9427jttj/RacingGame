@@ -2,7 +2,7 @@
 // For now the race is one lap on your own; rivals, laps and rules come in Part 5.
 
 import { debug } from '../../core/debug.js';
-import { CAR_WIDTH, createCarArt, drawCar } from '../../render/car-art.js';
+import { CAR_WIDTH, drawCar } from '../../render/car-art.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
 import { ChaseCamera } from '../camera.js';
 import { Car } from '../car.js';
@@ -16,26 +16,19 @@ export class RaceState {
     this.car = new Car();
     this.car.params = game.tuning; // shared object: the tuning panel edits it live
     this.camera = new ChaseCamera();
-    this.art = null;
     this.reset();
   }
 
   reset() {
     this.time = 0;
     this.car.reset();
-    this.camera.snap(0);
-    this.prev = { z: 0, x: 0 };
+    this.camera.snap(0, 0);
+    this.prev = { z: 0, x: 0, yaw: 0 };
   }
 
   enter() {
     this.reset();
     this.game.pedals.show();
-    const { world } = this.game;
-    if (world) {
-      world.offsets.sky = 0;
-      world.offsets.hills.fill(0);
-    }
-    this.art ??= createCarArt('red');
   }
 
   exit() {
@@ -51,11 +44,12 @@ export class RaceState {
     const { car } = this;
     this.prev.z = car.z;
     this.prev.x = car.x;
+    this.prev.yaw = car.yaw;
 
     car.update(dt, input, world.track);
-    world.advance(this.prev.z - world.renderer.playerZ, car.z - this.prev.z);
     this.camera.lag = tuning.cameraLag;
-    this.camera.update(dt, car.x);
+    this.camera.yawLag = tuning.cameraYawLag;
+    this.camera.update(dt, car.x, car.yaw);
     this.time += dt;
 
     if (car.z >= world.track.length) this.finish();
@@ -85,6 +79,8 @@ export class RaceState {
     const z = this.prev.z + (car.z - this.prev.z) * alpha;
     const carX = this.prev.x + (car.x - this.prev.x) * alpha;
     const camX = this.camera.at(alpha);
+    const camYaw = this.camera.yawAt(alpha);
+    const carYaw = this.prev.yaw + (car.yaw - this.prev.yaw) * alpha;
     const percent = car.speedPercent;
 
     // Off the road the whole picture judders; the harder the faster you go.
@@ -96,7 +92,7 @@ export class RaceState {
       ctx.scale(SHAKE_ZOOM, SHAKE_ZOOM);
       ctx.translate(-width / 2, -height / 2);
     }
-    world.render(ctx, viewport, z - world.renderer.playerZ, camX);
+    world.render(ctx, viewport, z - world.renderer.playerZ, camX, camYaw, tuning.parallax);
     if (shaking) ctx.restore();
 
     // The car sits where the road meets the bottom of the screen; the camera lags behind it
@@ -106,8 +102,9 @@ export class RaceState {
     const half = world.track.roadWidth / 2;
     const bounce =
       Math.sin(this.time * 47) * 0.8 * percent + (car.offRoad ? Math.sin(this.time * 93) * 2.4 * percent : 0);
-    drawCar(ctx, this.art, view.cx + (carX - camX) * half * perUnit, height - 10, CAR_WIDTH * perUnit, {
+    drawCar(ctx, this.game.carArt, view.cx + (carX - camX) * half * perUnit, height - 10, CAR_WIDTH * perUnit, {
       lean: car.lean,
+      yaw: carYaw - camYaw,
       bounce,
       braking: car.braking,
     });
@@ -143,7 +140,8 @@ export class RaceState {
 
     debug.set('speed', `${Math.round(car.speed)} (${Math.round(percent * 100)}%)`);
     debug.set('x', car.x.toFixed(2));
-    debug.set('push', car.push.toFixed(2));
+    debug.set('yaw', `${((car.yaw * 180) / Math.PI).toFixed(1)}° (cam ${((camYaw * 180) / Math.PI).toFixed(1)}°)`);
+    debug.set('road turn', `${car.roadTurn.toFixed(2)} rad/s`);
     debug.set('lap z', `${Math.round(car.z)} / ${world.track.length}`);
   }
 }

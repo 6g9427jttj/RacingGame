@@ -5,7 +5,12 @@ import { storage } from '../core/storage.js';
 import { CAR_DEFAULTS } from './car.js';
 import { ChaseCameraDefaults } from './camera.js';
 
-export const TUNING_DEFAULTS = Object.freeze({ ...CAR_DEFAULTS, cameraLag: ChaseCameraDefaults.lag });
+export const TUNING_DEFAULTS = Object.freeze({
+  ...CAR_DEFAULTS,
+  cameraLag: ChaseCameraDefaults.lag,
+  cameraYawLag: ChaseCameraDefaults.yawLag,
+  parallax: 1, // strength of the backdrop's movement in bends (1 = as designed)
+});
 
 const KEY = 'car.tuning';
 

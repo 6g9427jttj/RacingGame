@@ -1,28 +1,37 @@
 // Car physics. Pure logic (no DOM), so it runs in unit tests and can later drive AI cars and ghosts.
 //
 // Units: distances in world units (a segment is 200), speed in world units per second, lateral
-// position `x` in road half-widths (-1 = left road edge, 0 = centre, 1 = right road edge).
+// position `x` in road half-widths (-1 = left road edge, 0 = centre, 1 = right road edge), angles in
+// radians.
 //
-// The model is deliberately arcade:
-//   - Steering authority grows with speed (a stopped car cannot slide sideways).
-//   - In a bend the car is pushed to the outside by an amount that grows with speed squared and
-//     with how sharp the bend is, so hard bends need braking, easy ones can be taken flat out.
-//   - Leaving the road slows the car down to a crawl until it is back on the tarmac.
+// The car really steers. Its direction is stored relative to the road (`yaw`, positive = pointing
+// right of the road direction) and three things change it:
+//
+//   - Steering turns the car (`turnRate` radians per second at full lock, once the car is moving).
+//   - A bend turns the road away underneath it. A right bend swings the road to the right, so a car
+//     that is not steered ends up pointing to the left of the road and slides to the outside.
+//     To follow a bend you have to hold the steering into it, in proportion to how sharp it is and
+//     how fast you are going.
+//   - A light self-straightening (`align`) takes the edge off, so letting go of the steering brings
+//     the car back in line with the road instead of leaving it pointing off at an angle.
+//
+// The car moves sideways along the road at speed * sin(yaw). Leaving the road slows the car down.
 
 import { approach, clamp } from '../core/math.js';
 import { findSegment } from './track.js';
 
 export const CAR_DEFAULTS = Object.freeze({
   maxSpeed: 12000, // world units per second; never more than one segment per 1/60 s step
-  accel: 3000, // units/s^2 with the throttle down (0 to top speed in 4 s)
+  accel: 3000, // units/s^2 with the gas down (0 to top speed in 4 s)
   braking: 12000, // units/s^2 with the brake down
-  coast: 2400, // units/s^2 slowdown when neither gas nor brake is active
+  coast: 2400, // units/s^2 slowdown when neither gas nor brake is down
   offRoadDecel: 6000, // extra slowdown while off the road...
   offRoadLimit: 3000, // ...until the speed has dropped to this
-  steerRate: 2, // road half-widths per second at full lock and top speed
-  steerSpeedExponent: 0.6, // steering authority = (speed / maxSpeed) ^ this; lower = lighter at low speed
-  centrifugal: 0.3, // sideways push in bends
-  autoAccelerate: true, // the throttle is always on unless braking
+  turnRate: 1.2, // radians per second the car turns at full steering (above turnSpeed)
+  turnSpeed: 3500, // steering has full effect from this speed; below it, in proportion to speed
+  align: 3, // how quickly the car straightens itself towards the road direction (per second)
+  maxYaw: 0.6, // the car never points further than this away from the road direction (radians)
+  autoAccelerate: false, // true: the gas is always down unless braking
   roadEdge: 1, // |x| beyond this counts as off the road
   maxX: 2.2, // furthest the car can get from the road centre (the verge ends here)
 });
@@ -38,10 +47,11 @@ export class Car {
     this.z = z; // distance driven along the track (grows past the track length every lap)
     this.speed = 0;
     this.x = 0;
+    this.yaw = 0; // direction relative to the road, radians
     this.offRoad = false;
     this.braking = false;
-    this.lean = 0; // smoothed steering, for drawing
-    this.push = 0; // sideways push of the last step in half-widths per second, for effects
+    this.lean = 0; // smoothed steering input, for drawing
+    this.roadTurn = 0; // how fast the road is turning away under the car, rad/s (for effects)
   }
 
   get speedPercent() {
@@ -59,7 +69,6 @@ export class Car {
    */
   update(dt, { steer = 0, throttle = 0, brake = 0 } = {}, track) {
     const p = this.params;
-    const percent = this.speedPercent;
     const segment = findSegment(track, this.z);
 
     // Speed.
@@ -72,13 +81,16 @@ export class Car {
     this.speed = clamp(this.speed + accel * dt, 0, p.maxSpeed);
     this.braking = brake > 0 && this.speed > 0;
 
-    // Sideways movement: the driver's steering against the push of the bend.
-    const authority = p.steerRate * percent ** p.steerSpeedExponent;
-    const push = p.steerRate * percent * percent * segment.curve * p.centrifugal;
-    this.push = -push;
-    this.x = clamp(this.x + (authority * steer - push) * dt, -p.maxX, p.maxX);
+    // Direction: steering against the turning road, with a little self-straightening.
+    const grip = clamp(this.speed / p.turnSpeed, 0, 1);
+    this.roadTurn = (segment.curve * this.speed) / (track.segmentLength * track.segmentLength);
+    const turn = steer * p.turnRate * grip - this.roadTurn - p.align * this.yaw;
+    this.yaw = clamp(this.yaw + turn * dt, -p.maxYaw, p.maxYaw);
 
+    // Position: along the road at full speed, sideways by the direction the car is pointing.
+    this.x = clamp(this.x + ((this.speed * Math.sin(this.yaw)) / (track.roadWidth / 2)) * dt, -p.maxX, p.maxX);
     this.z += this.speed * dt;
+
     this.offRoad = Math.abs(this.x) > p.roadEdge;
     this.lean = approach(this.lean, steer, 6 * dt);
   }

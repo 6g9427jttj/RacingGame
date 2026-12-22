@@ -120,13 +120,17 @@ export class RoadRenderer {
    * Draws the whole scene.
    *   position  distance along the track of the camera's base (the car is playerZ ahead of it)
    *   x         lateral position, -1 .. 1 = left .. right road edge
-   *   offsets   { sky, hills: [] } parallax scroll positions in tiles
+   *   yaw       camera heading relative to the road, radians (positive = looking right of the road)
+   *   offsets   { sky, hills: [] } sideways scroll of the backdrop layers in screen units
    */
-  render(ctx, viewport, { track, position, x: playerX = 0, theme, sprites = null, background, offsets }) {
+  render(ctx, viewport, { track, position, x: playerX = 0, yaw = 0, theme, sprites = null, background, offsets }) {
     const t0 = performance.now();
     const view = makeView(viewport, this);
     this.view = view;
-    const { cx, cy, unit, cameraDepth } = view;
+    const { cy, unit, cameraDepth } = view;
+    // Turning the camera by `yaw` slides the whole picture sideways (to first order), so it is a
+    // single shift of the vanishing point rather than a per-point rotation.
+    const cx = view.cx - cameraDepth * unit * Math.tan(yaw);
     const W = viewport.width;
     const H = viewport.height;
 
@@ -224,8 +228,11 @@ export class RoadRenderer {
     const wF = this.#wF;
     const segs = this.#segments;
 
+    // The ground starts at the horizon, or higher up when the road climbs past it. (Filling only
+    // below the horizon left the light stripes see-through on hills.)
+    const groundTop = Math.min(cy, maxY) - 1;
     ctx.fillStyle = grass.light;
-    ctx.fillRect(0, cy - 1, W, H - cy + 1);
+    ctx.fillRect(0, groundTop, W, H - groundTop);
 
     ctx.fillStyle = grass.dark;
     ctx.beginPath();

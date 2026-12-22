@@ -1,5 +1,5 @@
 // Sky and distant hills: pre-rendered, horizontally tileable layers that scroll sideways when the
-// road bends (parallax). Rebuilt only when the screen size changes.
+// camera turns (parallax). Rebuilt only when the screen size changes. Offsets are in screen units.
 
 import { createRng, mod } from '../core/math.js';
 
@@ -145,13 +145,14 @@ export class Background {
       const canvas = makeCanvas(pxW, pxH);
       // Hill heights are fractions of the sky, so they stay proportioned on any screen.
       paintHills(canvas.getContext('2d'), pxW, pxH, layer, createRng(layer.seed));
-      return { canvas, speed: layer.speed };
+      return { canvas };
     });
   }
 
   /**
    * Draws the sky and hills above the horizon.
-   * offsets: { sky, hills: number[] } scroll positions in tiles (any real number).
+   * offsets: { sky, hills: number[] } sideways scroll in screen units (any real number; positive
+   * moves the layer to the left, as when the camera turns right).
    */
   draw(ctx, offsets) {
     this.#blit(ctx, this.#sky, offsets.sky);
@@ -159,16 +160,8 @@ export class Background {
   }
 
   #blit(ctx, canvas, offset) {
-    const x = -mod(offset, 1) * this.#tile;
+    const x = -mod(offset, this.#tile);
     ctx.drawImage(canvas, x, 0, this.#tile, this.#height);
     ctx.drawImage(canvas, x + this.#tile, 0, this.#tile, this.#height);
-  }
-
-  get hillSpeeds() {
-    return this.#theme.hills.map((layer) => layer.speed);
-  }
-
-  get skySpeed() {
-    return this.#theme.skySpeed;
   }
 }

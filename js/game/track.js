@@ -219,6 +219,12 @@ export function buildTrack(definition) {
 
   addScenery(segments, options, sectionStarts);
 
+  // Heading of the road at the start of every segment, in radians (positive = turned right).
+  // The renderer bends the road by adding `curve` to the sideways slope once per segment, so one
+  // segment turns the road by curve / segmentLength.
+  const headings = new Float64Array(segments.length + 1);
+  for (let i = 0; i < segments.length; i += 1) headings[i + 1] = headings[i] + segments[i].curve / len;
+
   return {
     name: options.name ?? 'Untitled',
     theme: options.theme,
@@ -228,6 +234,7 @@ export function buildTrack(definition) {
     lanes: options.lanes,
     segments,
     length: segments.length * len,
+    headings,
   };
 }
 
@@ -241,6 +248,21 @@ export function heightAt(track, z) {
   const segment = findSegment(track, z);
   const t = (mod(z, track.length) - segment.z) / track.segmentLength;
   return segment.y1 + (segment.y2 - segment.y1) * t;
+}
+
+/**
+ * Direction of the road at distance `z`, in radians, accumulated along the whole drive: it keeps
+ * counting up (or down) lap after lap, so it can feed anything that must turn smoothly with the
+ * road, such as the sky. A right bend increases it.
+ */
+export function headingAt(track, z) {
+  const laps = Math.floor(z / track.length);
+  const local = z - laps * track.length;
+  const index = Math.min(track.segments.length - 1, Math.floor(local / track.segmentLength));
+  const segment = track.segments[index];
+  const fraction = (local - segment.z) / track.segmentLength;
+  const lapTurn = track.headings[track.segments.length];
+  return laps * lapTurn + track.headings[index] + (segment.curve / track.segmentLength) * fraction;
 }
 
 export async function loadTrack(url) {

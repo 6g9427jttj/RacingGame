@@ -1,6 +1,7 @@
 // 3-2-1-GO. The phone is calibrated at the end, so whatever pose the player holds when the race
 // starts is "straight ahead".
 
+import { CAR_WIDTH, drawCar } from '../../render/car-art.js';
 import { drawText, fillVerticalGradient } from '../../render/ui.js';
 
 const STEP_SECONDS = 0.8;
@@ -29,7 +30,10 @@ export class CountdownState {
     const { width, height } = this.game.viewport;
     const { world } = this.game;
     if (world) {
-      world.render(ctx, this.game.viewport, 0, 0);
+      // Same view as the first frame of the race: the camera sits playerZ behind the start line.
+      world.render(ctx, this.game.viewport, -world.renderer.playerZ, 0);
+      const { view } = world.renderer;
+      drawCar(ctx, this.game.carArt, view.cx, height - 10, (CAR_WIDTH * view.unit) / view.cameraHeight);
       ctx.fillStyle = 'rgba(11, 13, 18, 0.45)';
       ctx.fillRect(0, 0, width, height);
     } else {

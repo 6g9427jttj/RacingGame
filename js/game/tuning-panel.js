@@ -8,12 +8,14 @@ const SLIDERS = [
   { key: 'accel', label: 'Acceleration', min: 1000, max: 9000, step: 250, unit: '', digits: 0 },
   { key: 'braking', label: 'Brake strength', min: 4000, max: 24000, step: 500, unit: '', digits: 0 },
   { key: 'coast', label: 'Coasting drag', min: 0, max: 8000, step: 200, unit: '', digits: 0 },
-  { key: 'steerRate', label: 'Steering rate', min: 0.8, max: 4, step: 0.1, unit: ' hw/s', digits: 1 },
-  { key: 'steerSpeedExponent', label: 'Low-speed steering', min: 0.2, max: 1.2, step: 0.05, unit: '', digits: 2 },
-  { key: 'centrifugal', label: 'Bend push', min: 0, max: 0.8, step: 0.01, unit: '', digits: 2 },
+  { key: 'turnRate', label: 'Turn rate', min: 0.4, max: 2.4, step: 0.05, unit: ' rad/s', digits: 2 },
+  { key: 'turnSpeed', label: 'Full steering from', min: 500, max: 8000, step: 250, unit: ' u/s', digits: 0 },
+  { key: 'align', label: 'Self-straightening', min: 0.5, max: 8, step: 0.25, unit: ' /s', digits: 2 },
   { key: 'offRoadDecel', label: 'Off-road drag', min: 0, max: 12000, step: 500, unit: '', digits: 0 },
   { key: 'offRoadLimit', label: 'Off-road speed', min: 500, max: 8000, step: 250, unit: '', digits: 0 },
-  { key: 'cameraLag', label: 'Camera lag', min: 0.02, max: 0.4, step: 0.01, unit: ' s', digits: 2 },
+  { key: 'cameraLag', label: 'Camera lag (side)', min: 0.02, max: 0.4, step: 0.01, unit: ' s', digits: 2 },
+  { key: 'cameraYawLag', label: 'Camera lag (turn)', min: 0.01, max: 0.5, step: 0.01, unit: ' s', digits: 2 },
+  { key: 'parallax', label: 'Background motion', min: 0, max: 2, step: 0.05, unit: '×', digits: 2 },
 ];
 
 export function createTuningPanel(game) {

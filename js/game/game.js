@@ -11,6 +11,7 @@ import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
 import { loadWorld } from './world.js';
 import { loadTuning } from './tuning.js';
+import { createCarArt } from '../render/car-art.js';
 import { InputManager } from '../input/input.js';
 import { MenuState } from './states/menu.js';
 import { CountdownState } from './states/countdown.js';
@@ -36,14 +37,16 @@ export class Game {
     this.tilt = new TiltInput(storage.get('tilt.settings', {}));
     this.keyboard = new KeyboardInput();
     this.touch = new TouchControls({ buttons: ['left', 'right'], name: 'steer' });
-    // The brake pad stays visible while tilt steers; the steering pad only appears as a fallback.
-    this.pedals = new TouchControls({ buttons: ['brake'], name: 'pedals' });
+    // The pedals stay visible while tilt steers (brake left, gas right); the steering pad only appears as a fallback.
+    this.pedals = new TouchControls({ buttons: ['brake', 'gas'], name: 'pedals' });
     this.input = new InputManager({
       tilt: this.tilt,
       keyboard: this.keyboard,
       touch: this.touch,
       pedals: this.pedals,
     });
+    /** The player's car, painted once and shared by the countdown and the race. */
+    this.carArt = createCarArt('red');
     /** Driving feel numbers. The car reads this object live; ?tune=1 opens a panel that edits it. */
     this.tuning = loadTuning();
     this.tilt.onstatuschange = (status) => {

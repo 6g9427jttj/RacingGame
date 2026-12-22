@@ -19,7 +19,7 @@ To add a track: create `tracks/<id>.json`, add an entry to `tracks/index.json`, 
 | `sections` | required | The road, in order (below). |
 | `scenery`, `props`, `autoSigns` | none | Roadside objects (below). |
 
-World units: one segment is 200 units long and a lane is about 1070 units wide. Placeholder speed in the race is 7200 units per second, which is 36 segments per second.
+World units: one segment is 200 units long and a lane is about 1070 units wide. Top speed in the race is 12000 units per second, which is 60 segments per second.
 
 ## Sections
 

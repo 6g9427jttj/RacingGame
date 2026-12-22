@@ -208,3 +208,50 @@ test('every track listed in tracks/index.json exists and builds', () => {
     assert.ok(track.segments.slice(0, 30).every((s) => s.curve === 0), `${entry.id}: starts on a straight`);
   }
 });
+
+// ---- headings: the direction the road points in, used to move the backdrop --------------------
+
+test('headings add up the bends: flat roads never turn, right bends increase the heading', async () => {
+  const { headingAt } = await import('../js/game/track.js');
+  const flat = buildTrack({ sections: [{ hold: 400 }] });
+  assert.equal(flat.headings.length, flat.segments.length + 1);
+  assert.equal(headingAt(flat, 5000), 0);
+
+  const bendy = buildTrack({ sections: [{ hold: 40 }, { enter: 10, hold: 60, leave: 10, curve: 4 }, { hold: 40 }], closeLoop: false });
+  assert.equal(bendy.headings[0], 0);
+  let previous = 0;
+  for (let i = 1; i < bendy.headings.length; i += 1) {
+    assert.ok(bendy.headings[i] >= previous - 1e-12, 'a right bend never decreases the heading');
+    previous = bendy.headings[i];
+  }
+  const total = bendy.segments.reduce((sum, segment) => sum + segment.curve / bendy.segmentLength, 0);
+  assert.ok(Math.abs(bendy.headings.at(-1) - total) < 1e-9);
+  assert.ok(total > 0.5, 'the test bend really turns the road');
+
+  const left = buildTrack({ sections: [{ hold: 20 }, { enter: 10, hold: 30, leave: 10, curve: -4 }], closeLoop: false });
+  assert.ok(left.headings.at(-1) < -0.4);
+});
+
+test('headingAt is continuous, also across segment borders and the lap seam', async () => {
+  const { headingAt } = await import('../js/game/track.js');
+  const track = buildTrack(JSON.parse(readFileSync(new URL('../tracks/desert.json', import.meta.url), 'utf8')));
+  const step = 37; // not a divisor of the segment length, so every kind of position is covered
+  let worst = 0;
+  for (let z = -3 * track.length; z < 3 * track.length; z += step) {
+    worst = Math.max(worst, Math.abs(headingAt(track, z + step) - headingAt(track, z)));
+  }
+  // the sharpest bend is below 0.1 rad per segment (200 units)
+  assert.ok(worst < (step / track.segmentLength) * 0.1, `largest jump ${worst}`);
+});
+
+test('headingAt keeps counting up over laps: a lap adds exactly the total turn of the lap', async () => {
+  const { headingAt } = await import('../js/game/track.js');
+  const track = buildTrack(JSON.parse(readFileSync(new URL('../tracks/desert.json', import.meta.url), 'utf8')));
+  const lapTurn = track.headings[track.segments.length];
+  assert.ok(Math.abs(lapTurn) > 1, 'the desert lap turns a lot in total');
+  for (const z of [0, 1234, 40000, track.length - 1]) {
+    assert.ok(Math.abs(headingAt(track, z + track.length) - headingAt(track, z) - lapTurn) < 1e-9);
+    assert.ok(Math.abs(headingAt(track, z - track.length) - headingAt(track, z) + lapTurn) < 1e-9);
+  }
+  assert.ok(Math.abs(headingAt(track, track.length) - lapTurn) < 1e-9);
+});

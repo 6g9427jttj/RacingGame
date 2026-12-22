@@ -1,11 +1,11 @@
 // World: everything needed to draw one track (track data, theme, sprites, backdrop, road renderer)
 // plus the scrolling state of the backdrop. The race and the track lab both use it.
 
-import { buildTrack, findSegment, loadTrack } from './track.js';
+import { buildTrack, headingAt, loadTrack } from './track.js';
 import { getTheme } from '../render/themes.js';
 import { createSprites } from '../render/sprites.js';
 import { Background } from '../render/background.js';
-import { RoadRenderer } from '../render/road.js';
+import { RoadRenderer, makeView } from '../render/road.js';
 
 /** Folder that holds the track JSON files (resolved from this module so it works from any page). */
 export const TRACKS_URL = new URL('../../tracks/', import.meta.url);
@@ -53,23 +53,32 @@ export class World {
   }
 
   /**
-   * Scrolls the sky and hills sideways while the road bends. Call once per simulation step with the
-   * distance driven in that step. Right bends (positive curve) move the scenery to the left.
+   * Draws the scene as seen from `position` (the camera's distance along the track).
+   *   x         the camera's sideways position on the road, -1 .. 1 = road edges
+   *   yaw       how far the camera is turned away from the road direction, radians
+   *   parallax  overall strength of the backdrop's movement (1 = as designed, 0 = backdrop frozen)
+   *
+   * The backdrop is a pure function of position and yaw, with no state that is stepped over time. That
+   * keeps it in step with the road at any frame rate and under interpolation. Two things move it:
+   *   - the road itself turning (a bend), by each layer's own parallax fraction, and
+   *   - the camera turning relative to the road (steering), which moves every layer, and the road
+   *     and scenery too, by the same amount, exactly like a real camera pan.
    */
-  advance(position, distance) {
-    const segment = findSegment(this.track, position + this.renderer.playerZ);
-    const segments = (distance / this.track.segmentLength) * segment.curve;
-    this.offsets.sky += this.theme.skySpeed * segments;
+  render(ctx, viewport, position, x = 0, yaw = 0, parallax = 1) {
+    const view = makeView(viewport, this.renderer);
+    const pixelsPerRadian = view.cameraDepth * view.unit;
+    const heading = headingAt(this.track, position) * parallax;
+    const pan = Math.tan(yaw);
+    this.offsets.sky = (heading * this.theme.skyParallax + pan) * pixelsPerRadian;
     this.theme.hills.forEach((layer, i) => {
-      this.offsets.hills[i] += layer.speed * segments;
+      this.offsets.hills[i] = (heading * layer.parallax + pan) * pixelsPerRadian;
     });
-  }
 
-  render(ctx, viewport, position, x = 0) {
     this.renderer.render(ctx, viewport, {
       track: this.track,
       position,
       x,
+      yaw,
       theme: this.theme,
       sprites: this.sprites,
       background: this.background,
