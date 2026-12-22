@@ -1,11 +1,12 @@
-// Race screen. Part 4: the car drives for real (physics, chase camera, brake pad, off-road shake).
-// For now the race is one lap on your own; rivals, laps and rules come in Part 5.
+// Race screen: the car drives for real (physics, chase camera, pedals, off-road shake) and the race
+// rules count laps and times (race-progress.js). Rivals come later.
 
 import { debug } from '../../core/debug.js';
 import { CAR_WIDTH, drawCar } from '../../render/car-art.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
 import { ChaseCamera } from '../camera.js';
 import { Car } from '../car.js';
+import { formatTime, RaceProgress } from '../race-progress.js';
 
 const DISPLAY_TOP_SPEED = 240; // what top speed reads as on the speedometer (km/h)
 const SHAKE_ZOOM = 1.02; // the picture is enlarged slightly while shaking so the edges never show a gap
@@ -16,11 +17,14 @@ export class RaceState {
     this.car = new Car();
     this.car.params = game.tuning; // shared object: the tuning panel edits it live
     this.camera = new ChaseCamera();
+    this.progress = null;
     this.reset();
   }
 
   reset() {
     this.time = 0;
+    const { track } = this.game.world ?? {};
+    this.progress = track ? new RaceProgress({ laps: track.laps, trackLength: track.length }) : null;
     this.car.reset();
     this.camera.snap(0, 0);
     this.prev = { z: 0, x: 0, yaw: 0 };
@@ -50,9 +54,10 @@ export class RaceState {
     this.camera.lag = tuning.cameraLag;
     this.camera.yawLag = tuning.cameraYawLag;
     this.camera.update(dt, car.x, car.yaw);
-    this.time += dt;
 
-    if (car.z >= world.track.length) this.finish();
+    const events = this.progress.update(dt, this.prev.z, car.z);
+    this.time = this.progress.time;
+    if (events.some((event) => event.type === 'finish')) this.finish();
   }
 
   tap(x) {
@@ -61,7 +66,15 @@ export class RaceState {
   }
 
   finish() {
-    this.game.states.change('results', { time: this.time, distance: this.car.z });
+    const { progress } = this;
+    this.game.states.change('results', {
+      finished: progress.finished,
+      time: progress.time,
+      laps: progress.laps,
+      lapTimes: [...progress.lapTimes],
+      bestLap: progress.bestLap,
+      distance: this.car.z,
+    });
   }
 
   render(ctx, alpha) {
@@ -121,9 +134,16 @@ export class RaceState {
     ctx.fillStyle = '#fff';
     ctx.fillRect(centerX - 1, meterY - 2, 2, 14);
 
-    drawText(ctx, `${this.time.toFixed(1)} s`, width - safe.right - 16, safe.top + 23, {
+    const { progress } = this;
+    drawText(ctx, `LAP ${progress.lap}/${progress.laps}`, width - safe.right - 16, safe.top + 23, {
       size: 18,
       align: 'right',
+    });
+    drawText(ctx, formatTime(progress.lapTime), width - safe.right - 16, safe.top + 46, {
+      size: 16,
+      align: 'right',
+      weight: 500,
+      color: '#e8ecf4',
     });
     drawText(ctx, 'Tap here to end', safe.left + 12, safe.top + 23, {
       size: 12,
@@ -142,6 +162,6 @@ export class RaceState {
     debug.set('x', car.x.toFixed(2));
     debug.set('yaw', `${((car.yaw * 180) / Math.PI).toFixed(1)}° (cam ${((camYaw * 180) / Math.PI).toFixed(1)}°)`);
     debug.set('road turn', `${car.roadTurn.toFixed(2)} rad/s`);
-    debug.set('lap z', `${Math.round(car.z)} / ${world.track.length}`);
+    debug.set('lap', `${progress.lap}/${progress.laps}  z ${Math.round(car.z % world.track.length)} / ${world.track.length}`);
   }
 }

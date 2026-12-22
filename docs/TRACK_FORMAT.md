@@ -13,6 +13,7 @@ To add a track: create `tracks/<id>.json`, add an entry to `tracks/index.json`, 
 | `seed` | `1` | Seed for the scenery scatter. Same seed, same trees, always. |
 | `roadWidth` | `3200` | Full road width in world units (the car size is decided in Part 4). |
 | `lanes` | `3` | Number of lanes (only changes the painted lane lines). |
+| `laps` | `3` | Laps in a race (1 to 20). |
 | `segmentLength` | `200` | World units per segment. Leave this alone unless you re-tune everything. |
 | `rumbleLength` | `3` | Segments per light/dark stripe. |
 | `closeLoop` | `true` | If the sections do not end at the starting height, add a final climb or descent so the lap closes at ground level. Hand-balance the hills (sum of `hill` = 0) to avoid a long extra ramp. |

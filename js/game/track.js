@@ -21,6 +21,7 @@ export const TRACK_DEFAULTS = Object.freeze({
   roadWidth: 3200, // full width of the road in world units
   rumbleLength: 3, // segments per light/dark stripe
   lanes: 3,
+  laps: 3, // laps in a race
   seed: 1,
   theme: 'forest',
   closeLoop: true, // add a final climb/descent so the lap ends at the height it started
@@ -84,6 +85,9 @@ function normalize(definition) {
   }
   if (!Number.isInteger(options.rumbleLength) || !Number.isInteger(options.lanes)) {
     throw new TrackError('rumbleLength and lanes must be whole numbers');
+  }
+  if (!Number.isInteger(options.laps) || options.laps < 1 || options.laps > 20) {
+    throw new TrackError('laps must be a whole number between 1 and 20');
   }
   if (!Array.isArray(options.sections) || options.sections.length === 0) {
     throw new TrackError('sections must be a non-empty array');
@@ -232,6 +236,7 @@ export function buildTrack(definition) {
     roadWidth: options.roadWidth,
     rumbleLength,
     lanes: options.lanes,
+    laps: options.laps,
     segments,
     length: segments.length * len,
     headings,
