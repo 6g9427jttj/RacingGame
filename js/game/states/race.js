@@ -6,9 +6,11 @@ import { CAR_WIDTH, drawCar } from '../../render/car-art.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
 import { ChaseCamera } from '../camera.js';
 import { Car } from '../car.js';
+import { findCollision } from '../collision.js';
 import { formatTime, RaceProgress } from '../race-progress.js';
 
 const DISPLAY_TOP_SPEED = 240; // what top speed reads as on the speedometer (km/h)
+const FLASH_SECONDS = 0.35;
 const SHAKE_ZOOM = 1.02; // the picture is enlarged slightly while shaking so the edges never show a gap
 
 export class RaceState {
@@ -28,6 +30,7 @@ export class RaceState {
     this.car.reset();
     this.camera.snap(0, 0);
     this.prev = { z: 0, x: 0, yaw: 0 };
+    this.flash = 0; // 1 right after a crash, fades to 0 (white flash over the picture)
   }
 
   enter() {
@@ -51,6 +54,14 @@ export class RaceState {
     this.prev.yaw = car.yaw;
 
     car.update(dt, input, world.track);
+    if (car.canCrash) {
+      const hit = findCollision(world.track, this.prev.z, car.z, car.x);
+      if (hit) {
+        car.crash(hit);
+        this.flash = 1;
+      }
+    }
+    this.flash = Math.max(0, this.flash - dt / FLASH_SECONDS);
     this.camera.lag = tuning.cameraLag;
     this.camera.yawLag = tuning.cameraYawLag;
     this.camera.update(dt, car.x, car.yaw);
@@ -96,10 +107,12 @@ export class RaceState {
     const carYaw = this.prev.yaw + (car.yaw - this.prev.yaw) * alpha;
     const percent = car.speedPercent;
 
-    // Off the road the whole picture judders; the harder the faster you go.
-    const shaking = car.offRoad && percent > 0.05;
+    // Off the road the whole picture judders, the harder the faster you go; a crash shakes it hard.
+    const crashing = car.crashTime > 0;
+    const crashProgress = crashing ? 1 - car.crashTime / car.params.crashTime : 1;
+    const shaking = crashing || (car.offRoad && percent > 0.05);
     if (shaking) {
-      const amount = 1 + 2.5 * percent;
+      const amount = Math.max(car.offRoad ? 1 + 2.5 * percent : 0, crashing ? 9 * (1 - crashProgress) : 0);
       ctx.save();
       ctx.translate(width / 2 + Math.sin(this.time * 83) * amount, height / 2 + Math.sin(this.time * 61 + 1) * amount);
       ctx.scale(SHAKE_ZOOM, SHAKE_ZOOM);
@@ -117,7 +130,7 @@ export class RaceState {
       Math.sin(this.time * 47) * 0.8 * percent + (car.offRoad ? Math.sin(this.time * 93) * 2.4 * percent : 0);
     drawCar(ctx, this.game.carArt, view.cx + (carX - camX) * half * perUnit, height - 10, CAR_WIDTH * perUnit, {
       lean: car.lean,
-      yaw: carYaw - camYaw,
+      yaw: carYaw - camYaw + (crashing ? car.crashSide * 0.45 * Math.sin(crashProgress * Math.PI) : 0),
       bounce,
       braking: car.braking,
     });
@@ -154,14 +167,21 @@ export class RaceState {
     const kmh = Math.round((car.speed / tuning.maxSpeed) * DISPLAY_TOP_SPEED);
     drawText(ctx, String(kmh), centerX + 110, height - 24, { size: 30, align: 'right' });
     drawText(ctx, 'km/h', centerX + 116, height - 24, { size: 13, align: 'left', weight: 500, color: '#e8ecf4' });
-    if (car.offRoad) {
+    if (crashing) {
+      drawText(ctx, 'CRASH!', centerX, safe.top + 52, { size: 20, color: '#ff6b6b' });
+    } else if (car.offRoad) {
       drawText(ctx, 'OFF ROAD', centerX, safe.top + 52, { size: 14, color: '#ffb86b' });
+    }
+    if (this.flash > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
+      ctx.fillRect(0, 0, width, height);
     }
 
     debug.set('speed', `${Math.round(car.speed)} (${Math.round(percent * 100)}%)`);
     debug.set('x', car.x.toFixed(2));
     debug.set('yaw', `${((car.yaw * 180) / Math.PI).toFixed(1)}° (cam ${((camYaw * 180) / Math.PI).toFixed(1)}°)`);
     debug.set('road turn', `${car.roadTurn.toFixed(2)} rad/s`);
+    debug.set('crashes', String(car.crashes));
     debug.set('lap', `${progress.lap}/${progress.laps}  z ${Math.round(car.z % world.track.length)} / ${world.track.length}`);
   }
 }

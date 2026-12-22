@@ -32,7 +32,7 @@
   "autoSigns": { "minCurve": 4, "lead": 24 },
   "scenery": [
     { "sprite": "cactus", "every": 6, "side": "both", "offset": 1.4, "spread": 4, "chance": 0.7, "scaleMin": 0.8, "scaleMax": 1.6 },
-    { "sprite": "rock", "every": 13, "side": "both", "offset": 1.3, "spread": 3, "chance": 0.75, "scaleMin": 0.8, "scaleMax": 1.8 },
+    { "sprite": "rock", "every": 13, "side": "both", "offset": 1.5, "spread": 3, "chance": 0.75, "scaleMin": 0.8, "scaleMax": 1.8 },
     { "sprite": "bush", "every": 9, "side": "both", "offset": 1.2, "spread": 2, "chance": 0.4, "scaleMin": 0.6, "scaleMax": 1 }
   ],
   "props": [

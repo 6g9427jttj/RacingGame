@@ -34,6 +34,9 @@ export const CAR_DEFAULTS = Object.freeze({
   autoAccelerate: false, // true: the gas is always down unless braking
   roadEdge: 1, // |x| beyond this counts as off the road
   maxX: 2.2, // furthest the car can get from the road centre (the verge ends here)
+  crashSpeed: 0.25, // fraction of its speed the car keeps after hitting something solid
+  crashTime: 0.7, // seconds the crash lasts (the car is knocked aside and cannot crash again)
+  crashGrace: 0.4, // extra seconds after that during which it cannot crash again
 });
 
 export class Car {
@@ -52,6 +55,31 @@ export class Car {
     this.braking = false;
     this.lean = 0; // smoothed steering input, for drawing
     this.roadTurn = 0; // how fast the road is turning away under the car, rad/s (for effects)
+    this.crashTime = 0; // seconds left of the current crash (0 = not crashing), for effects
+    this.crashSide = 0; // -1 / 1: which way the car was knocked
+    this.crashes = 0; // crashes so far
+    this.shield = 0; // seconds during which a new crash is ignored
+    this.crashTarget = 0;
+  }
+
+  /** True while the car can crash into something. */
+  get canCrash() {
+    return this.shield <= 0;
+  }
+
+  /**
+   * The car has hit a solid object: it loses most of its speed, is knocked back towards `clearX`
+   * (a sideways position clear of the object) and is protected from further hits for a moment.
+   */
+  crash({ clearX }) {
+    const p = this.params;
+    this.crashes += 1;
+    this.crashTime = p.crashTime;
+    this.shield = p.crashTime + p.crashGrace;
+    this.crashTarget = clamp(clearX, -p.maxX, p.maxX);
+    this.crashSide = this.crashTarget >= this.x ? 1 : -1;
+    this.speed *= p.crashSpeed;
+    this.yaw = clamp(this.crashSide * 0.4, -p.maxYaw, p.maxYaw);
   }
 
   get speedPercent() {
@@ -90,6 +118,13 @@ export class Car {
     // Position: along the road at full speed, sideways by the direction the car is pointing.
     this.x = clamp(this.x + ((this.speed * Math.sin(this.yaw)) / (track.roadWidth / 2)) * dt, -p.maxX, p.maxX);
     this.z += this.speed * dt;
+
+    // A crash also shoves the car sideways, out of the object it hit.
+    if (this.crashTime > 0) {
+      this.x = approach(this.x, this.crashTarget, 3.5 * dt);
+      this.crashTime = Math.max(0, this.crashTime - dt);
+    }
+    this.shield = Math.max(0, this.shield - dt);
 
     this.offRoad = Math.abs(this.x) > p.roadEdge;
     this.lean = approach(this.lean, steer, 6 * dt);

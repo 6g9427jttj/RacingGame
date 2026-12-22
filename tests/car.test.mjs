@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { buildTrack, findSegment } from '../js/game/track.js';
 import { Car, CAR_DEFAULTS } from '../js/game/car.js';
 import { ChaseCamera } from '../js/game/camera.js';
+import { findCollision } from '../js/game/collision.js';
 
 const DT = 1 / 60;
 const GAS = { throttle: 1 };
@@ -286,9 +287,12 @@ for (const id of ['forest', 'desert']) {
     let steps = 0;
     let offSteps = 0;
     let busySteps = 0;
+    let crashes = 0;
     while (car.z < track.length && steps < 60 * 180) {
       const controls = drive(car);
+      const before = car.z;
       car.update(DT, controls, track);
+      if (findCollision(track, before, car.z, car.x)) crashes += 1;
       steps += 1;
       if (car.offRoad) offSteps += 1;
       if (Math.abs(controls.steer) > 0.25) busySteps += 1;
@@ -296,6 +300,7 @@ for (const id of ['forest', 'desert']) {
     const seconds = steps / 60;
     assert.ok(car.z >= track.length, `lap not finished in 180 s (z=${car.z})`);
     assert.ok(seconds > 28 && seconds < 90, `lap took ${seconds.toFixed(1)} s`);
+    assert.equal(crashes, 0, 'a driver who stays on the road never touches the scenery');
     assert.ok(offSteps / steps < 0.05, `${((100 * offSteps) / steps).toFixed(1)}% of the lap off the road`);
     assert.ok(busySteps / steps > 0.3, 'the driver had to steer for a good part of the lap');
   });
