@@ -210,6 +210,33 @@ function billboard(ctx, w, h) {
   ctx.fillText('RACE!', w / 2, h * 0.2);
 }
 
+// The start / finish gantry: two posts and a chequered banner across the road. The car drives under it.
+function gantry(ctx, w, h) {
+  const post = w * 0.035;
+  ctx.fillStyle = '#4b505a';
+  ctx.fillRect(w * 0.06, h * 0.1, post, h * 0.9);
+  ctx.fillRect(w * 0.94 - post, h * 0.1, post, h * 0.9);
+  ctx.fillStyle = '#2b2f36';
+  ctx.fillRect(w * 0.06, h * 0.1, post * 0.4, h * 0.9);
+  ctx.fillRect(w * 0.94 - post, h * 0.1, post * 0.4, h * 0.9);
+
+  const left = w * 0.04;
+  const top = h * 0.02;
+  const bannerW = w * 0.92;
+  const bannerH = h * 0.34;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(left, top, bannerW, bannerH);
+  const cell = bannerH / 3;
+  ctx.fillStyle = '#16181d';
+  for (let row = 0; row < 3; row += 1) {
+    for (let col = 0; col * cell < bannerW; col += 1) {
+      if ((row + col) % 2 === 0) ctx.fillRect(left + col * cell, top + row * cell, Math.min(cell, bannerW - col * cell), cell);
+    }
+  }
+  ctx.fillStyle = '#d63a3a';
+  ctx.fillRect(left, top + bannerH, bannerW, h * 0.035);
+}
+
 export const SPRITE_DEFS = {
   pine: { width: 1000, texW: 200, texH: 420, draw: pine, solid: true, hit: 150 },
   oak: { width: 1200, texW: 240, texH: 300, draw: oak, solid: true, hit: 160 },
@@ -219,6 +246,7 @@ export const SPRITE_DEFS = {
   sign_left: { width: 420, texW: 160, texH: 280, draw: arrowSign(-1), solid: true, hit: 50 },
   sign_right: { width: 420, texW: 160, texH: 280, draw: arrowSign(1), solid: true, hit: 50 },
   billboard: { width: 1600, texW: 400, texH: 300, draw: billboard, solid: true, hit: 120 },
+  gantry: { width: 4400, texW: 880, texH: 240, draw: gantry, solid: false, hit: 0 },
 };
 
 export const SPRITE_NAMES = Object.freeze(Object.keys(SPRITE_DEFS));

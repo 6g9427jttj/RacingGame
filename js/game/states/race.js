@@ -2,15 +2,22 @@
 // rules count laps and times (race-progress.js). Rivals come later.
 
 import { debug } from '../../core/debug.js';
+import { storage } from '../../core/storage.js';
 import { CAR_WIDTH, drawCar } from '../../render/car-art.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
 import { ChaseCamera } from '../camera.js';
+import { autopilotSteer } from '../autopilot.js';
 import { Car } from '../car.js';
 import { findCollision } from '../collision.js';
 import { formatTime, RaceProgress } from '../race-progress.js';
+import { getRecords, submitResult } from '../records.js';
 
 const DISPLAY_TOP_SPEED = 240; // what top speed reads as on the speedometer (km/h)
 const FLASH_SECONDS = 0.35;
+const BANNER_SECONDS = 2.2; // how long a lap message stays on screen
+const ROLL_OUT_BRAKE = 0.45; // after the finish line the car brakes by itself
+const ROLL_OUT_SPEED = 300; // ...until it is this slow (units/s)
+const ROLL_OUT_MAX = 3.5; // seconds; the results come at the latest then
 const SHAKE_ZOOM = 1.02; // the picture is enlarged slightly while shaking so the edges never show a gap
 
 export class RaceState {
@@ -31,6 +38,11 @@ export class RaceState {
     this.camera.snap(0, 0);
     this.prev = { z: 0, x: 0, yaw: 0 };
     this.flash = 0; // 1 right after a crash, fades to 0 (white flash over the picture)
+    this.phase = 'racing'; // 'racing', then 'rollout' (finish line passed, the car brakes by itself)
+    this.rollTime = 0;
+    this.banner = null; // { title, sub, color, age }: the lap message in the middle of the screen
+    this.result = null; // what the results screen shows, worked out at the finish line
+    this.records = this.game.world?.track.id ? getRecords(storage, this.game.world.track.id) : null;
   }
 
   enter() {
@@ -53,7 +65,8 @@ export class RaceState {
     this.prev.x = car.x;
     this.prev.yaw = car.yaw;
 
-    car.update(dt, input, world.track);
+    const driving = this.phase === 'racing';
+    car.update(dt, driving ? input : { steer: autopilotSteer(car), brake: ROLL_OUT_BRAKE }, world.track);
     if (car.canCrash) {
       const hit = findCollision(world.track, this.prev.z, car.z, car.x);
       if (hit) {
@@ -66,17 +79,52 @@ export class RaceState {
     this.camera.yawLag = tuning.cameraYawLag;
     this.camera.update(dt, car.x, car.yaw);
 
-    const events = this.progress.update(dt, this.prev.z, car.z);
-    this.time = this.progress.time;
-    if (events.some((event) => event.type === 'finish')) this.finish();
+    if (this.banner) {
+      this.banner.age += dt;
+      if (this.banner.age > BANNER_SECONDS) this.banner = null;
+    }
+
+    if (driving) {
+      const events = this.progress.update(dt, this.prev.z, car.z);
+      this.time = this.progress.time;
+      for (const event of events) this.#onEvent(event, world.track);
+    } else {
+      this.rollTime += dt;
+      if (car.speed <= ROLL_OUT_SPEED || this.rollTime >= ROLL_OUT_MAX) this.#showResults();
+    }
+  }
+
+  #onEvent(event, track) {
+    if (event.type === 'lap' && !this.progress.finished) {
+      // The first lap has nothing to be compared with; later laps say "best" or how far off the best they were.
+      let sub = formatTime(event.time);
+      let color = '#e8ecf4';
+      if (event.delta !== null) {
+        sub += event.best ? '   BEST LAP!' : `   +${event.delta.toFixed(2)}`;
+        color = event.best ? '#5dff8a' : '#ffd166';
+      }
+      this.banner = {
+        title: this.progress.finalLap ? 'FINAL LAP' : `LAP ${this.progress.lap}`,
+        sub,
+        color,
+        age: 0,
+      };
+    } else if (event.type === 'finish') {
+      const progress = this.progress;
+      const record = track.id ? submitResult(storage, track.id, { total: progress.totalTime, bestLap: progress.bestLap }) : null;
+      this.result = { finished: true, record };
+      this.banner = { title: 'FINISH!', sub: formatTime(progress.totalTime), color: '#5dff8a', age: 0 };
+      this.phase = 'rollout';
+      this.rollTime = 0;
+    }
   }
 
   tap(x) {
     // Placeholder exit: tap the left edge of the screen to end the race early.
-    if (x < 70) this.finish();
+    if (x < 70) this.#showResults();
   }
 
-  finish() {
+  #showResults() {
     const { progress } = this;
     this.game.states.change('results', {
       finished: progress.finished,
@@ -85,6 +133,8 @@ export class RaceState {
       lapTimes: [...progress.lapTimes],
       bestLap: progress.bestLap,
       distance: this.car.z,
+      trackName: this.game.world?.track.name ?? '',
+      record: this.result?.record ?? null,
     });
   }
 
@@ -148,16 +198,24 @@ export class RaceState {
     ctx.fillRect(centerX - 1, meterY - 2, 2, 14);
 
     const { progress } = this;
-    drawText(ctx, `LAP ${progress.lap}/${progress.laps}`, width - safe.right - 16, safe.top + 23, {
+    drawText(ctx, progress.finished ? 'FINISHED' : `LAP ${progress.lap}/${progress.laps}`, width - safe.right - 16, safe.top + 23, {
       size: 18,
       align: 'right',
     });
-    drawText(ctx, formatTime(progress.lapTime), width - safe.right - 16, safe.top + 46, {
+    drawText(ctx, formatTime(progress.finished ? progress.totalTime : progress.lapTime), width - safe.right - 16, safe.top + 46, {
       size: 16,
       align: 'right',
       weight: 500,
       color: '#e8ecf4',
     });
+    if (progress.bestLap !== null || this.records?.bestLap) {
+      drawText(ctx, `BEST ${formatTime(progress.bestLap ?? this.records.bestLap)}`, width - safe.right - 16, safe.top + 68, {
+        size: 13,
+        align: 'right',
+        weight: 500,
+        color: progress.bestLap !== null ? '#5dff8a' : '#9aa3b8',
+      });
+    }
     drawText(ctx, 'Tap here to end', safe.left + 12, safe.top + 23, {
       size: 12,
       align: 'left',
@@ -171,6 +229,15 @@ export class RaceState {
       drawText(ctx, 'CRASH!', centerX, safe.top + 52, { size: 20, color: '#ff6b6b' });
     } else if (car.offRoad) {
       drawText(ctx, 'OFF ROAD', centerX, safe.top + 52, { size: 14, color: '#ffb86b' });
+    }
+    if (this.banner) {
+      const { age } = this.banner;
+      const alpha = Math.min(1, age / 0.15, (BANNER_SECONDS - age) / 0.5);
+      const pop = 1 + 0.25 * Math.max(0, 1 - age / 0.25);
+      ctx.globalAlpha = Math.max(0, alpha);
+      drawText(ctx, this.banner.title, centerX, height * 0.3, { size: 44 * pop, color: '#ffffff' });
+      drawText(ctx, this.banner.sub, centerX, height * 0.3 + 38, { size: 22, color: this.banner.color });
+      ctx.globalAlpha = 1;
     }
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;

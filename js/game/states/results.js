@@ -13,7 +13,7 @@ export class ResultsState {
   }
 
   #defaults() {
-    return { finished: false, time: 0, laps: 0, lapTimes: [], bestLap: null, distance: 0 };
+    return { finished: false, time: 0, laps: 0, lapTimes: [], bestLap: null, distance: 0, trackName: '', record: null };
   }
 
   enter(stats = {}) {
@@ -39,12 +39,25 @@ export class ResultsState {
     const { stats } = this;
     fillVerticalGradient(ctx, 0, 0, width, height, '#0b0d12', '#1a2036');
 
-    const top = safe.top + 40;
-    drawText(ctx, stats.finished ? 'Finished' : 'Race ended', width / 2, top, { size: 40 });
+    const { record } = stats;
+    const top = safe.top + 34;
+    drawText(ctx, stats.finished ? 'Finished' : 'Race ended', width / 2, top, { size: 38 });
+    if (stats.trackName) {
+      drawText(ctx, stats.trackName, width / 2, top + 28, { size: 14, weight: 500, color: '#9aa3b8' });
+    }
     if (stats.finished) {
-      drawText(ctx, formatTime(stats.time), width / 2, top + 50, { size: 30 });
+      drawText(ctx, formatTime(stats.time), width / 2, top + 66, { size: 32 });
+      if (record?.newTotal) {
+        drawText(ctx, 'NEW RECORD!', width / 2, top + 98, { size: 18, color: '#ffd166' });
+      } else if (record?.best.bestTotal) {
+        drawText(ctx, `Record ${formatTime(record.best.bestTotal)}`, width / 2, top + 98, {
+          size: 15,
+          weight: 500,
+          color: '#9aa3b8',
+        });
+      }
     } else {
-      drawText(ctx, `${Math.round(stats.distance / 100)} m driven`, width / 2, top + 46, {
+      drawText(ctx, `${Math.round(stats.distance / 100)} m driven`, width / 2, top + 66, {
         size: 18,
         weight: 500,
         color: '#9aa3b8',
@@ -52,8 +65,8 @@ export class ResultsState {
     }
 
     // One row per finished lap, the fastest one highlighted.
-    const rowHeight = 26;
-    let y = top + 98;
+    const rowHeight = 24;
+    let y = top + 136;
     stats.lapTimes.forEach((lapTime, index) => {
       const best = stats.lapTimes.length > 1 && lapTime === stats.bestLap;
       drawText(ctx, `Lap ${index + 1}`, width / 2 - 20, y, {
@@ -68,6 +81,9 @@ export class ResultsState {
         weight: best ? 700 : 500,
         color: best ? '#5dff8a' : '#e8ecf4',
       });
+      if (best && record?.newLap) {
+        drawText(ctx, 'RECORD', width / 2 + 120, y, { size: 12, align: 'left', color: '#ffd166' });
+      }
       y += rowHeight;
     });
 
