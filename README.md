@@ -30,6 +30,17 @@ If your phone has rotation lock on, the page stays in portrait and the lab shows
 
 Flies through a track automatically. The panel shows how long drawing takes on your device and has sliders for speed, draw distance and resolution. Options in the address: `?track=desert`, `?dpr=1.5`, `?speed=9000`, `?distance=300`. Add `?track=desert` to the game's own address to race on that track. Track format: [docs/TRACK_FORMAT.md](docs/TRACK_FORMAT.md).
 
+## Choosing a race
+
+The menu offers four races; tap one to start it (keyboard: left / right to choose, Enter to start). The last choice is remembered.
+
+- **Time trial:** the road is yours, you race the clock.
+- **Light / Medium / Heavy traffic:** you share the motorway with cars, vans and trucks. There are no opponents, only the clock. How busy it is rises and falls along the way.
+
+The other drivers follow German rules for right-hand traffic: they keep as far right as their speed allows, overtake only on the left, stay patient longer in the middle lane than in the left one, keep trucks out of the left lane and indicate before changing lanes. They also move over for somebody much faster coming up behind. You are not bound by any of it.
+
+Running into the back of somebody is a crash; touching a flank pushes you off and costs a little speed. Orange arrows at the bottom edge announce traffic coming up from behind.
+
 ## Controls
 
 - **Steer:** tilt the phone like a steering wheel (keyboard: arrow keys or A/D). The car only turns when you steer: it does not follow the road by itself, so you steer through every bend, and after turning off your line you steer back. Small tilts already steer noticeably.
@@ -38,7 +49,9 @@ Flies through a track automatically. The panel shows how long drawing takes on y
 
 ## The race
 
-Three laps of the track (a track can set its own number with `"laps"`). The lap counter and lap time are at the top right; each finished lap shows its time and whether it was your best. Trees, rocks, cacti and signs are solid: hitting one costs most of your speed. After the last lap the car brakes to a stop by itself, then the results show every lap. Your best race time and best lap per track are remembered on the device.
+Three laps of the track (a track can set its own number with `"laps"`). The lap counter and lap time are at the top right; each finished lap shows its time and whether it was your best. Trees, rocks, cacti and signs are solid: hitting one costs most of your speed. After the last lap the car brakes to a stop by itself, then the results show every lap. Your best race time and best lap are remembered on the device, separately for every track and kind of race.
+
+Address options: `?track=desert` picks the track, `?traffic=0` to `3` preselects the race (0 = time trial), `?seed=7` makes the traffic the same every time.
 
 ## Tuning the driving feel
 
@@ -68,7 +81,7 @@ js/main.js            entry point
 js/core/              engine pieces: game loop, state machine, canvas viewport, debug overlay, helpers
 js/input/             tilt, keyboard, touch, and the combined InputManager
 js/lab/ + lab/        developer test pages (tilt lab, track lab)
-js/game/              the Game class and its screens (js/game/states), track building, world; car, AI, rules in Parts 4-5
+js/game/              the Game class and its screens (js/game/states), track, world, car, race rules, traffic and contacts
 js/render/            road, background, sprites, themes, drawing helpers; HUD in Part 6
 js/audio/             Web Audio (Part 7)
 tracks/               track data as JSON (see docs/TRACK_FORMAT.md)

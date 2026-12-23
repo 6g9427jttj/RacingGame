@@ -14,6 +14,9 @@ const game = new Game({
   allowAnyOrientation: params.get('anyorientation') === '1',
   // ?track=desert picks a track by id (see tracks/index.json).
   trackId: params.get('track'),
+  // ?traffic=0..3 picks the kind of race (0 = empty road); ?seed=7 makes the traffic repeat.
+  mode: params.get('traffic'),
+  seed: params.get('seed'),
 });
 
 // Handy for poking at the game from the console when the debug overlay is on.

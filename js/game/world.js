@@ -57,6 +57,7 @@ export class World {
    *   x         the camera's sideways position on the road, -1 .. 1 = road edges
    *   yaw       how far the camera is turned away from the road direction, radians
    *   parallax  overall strength of the backdrop's movement (1 = as designed, 0 = backdrop frozen)
+   *   movers    moving things such as other vehicles (see render/road.js)
    *
    * The backdrop is a pure function of position and yaw, with no state that is stepped over time. That
    * keeps it in step with the road at any frame rate and under interpolation. Two things move it:
@@ -64,7 +65,7 @@ export class World {
    *   - the camera turning relative to the road (steering), which moves every layer, and the road
    *     and scenery too, by the same amount, exactly like a real camera pan.
    */
-  render(ctx, viewport, position, x = 0, yaw = 0, parallax = 1) {
+  render(ctx, viewport, position, x = 0, yaw = 0, parallax = 1, movers = []) {
     const view = makeView(viewport, this.renderer);
     const pixelsPerRadian = view.cameraDepth * view.unit;
     const heading = headingAt(this.track, position) * parallax;
@@ -83,6 +84,7 @@ export class World {
       sprites: this.sprites,
       background: this.background,
       offsets: this.offsets,
+      movers,
     });
   }
 }

@@ -40,6 +40,8 @@ export const CAR_DEFAULTS = Object.freeze({
   crashSpeed: 0.25, // fraction of its speed the car keeps after hitting something solid
   crashTime: 0.7, // seconds the crash lasts (the car is knocked aside and cannot crash again)
   crashGrace: 0.4, // extra seconds after that during which it cannot crash again
+  scrapeSpeed: 0.9, // fraction of its speed the car keeps when it scrapes along another vehicle...
+  scrapeTime: 0.6, // ...at most once in this many seconds
 });
 
 export class Car {
@@ -63,6 +65,7 @@ export class Car {
     this.crashes = 0; // crashes so far
     this.shield = 0; // seconds during which a new crash is ignored
     this.crashTarget = 0;
+    this.scraping = 0; // seconds until another scrape costs speed again
   }
 
   /** True while the car can crash into something. */
@@ -73,16 +76,31 @@ export class Car {
   /**
    * The car has hit a solid object: it loses most of its speed, is knocked back towards `clearX`
    * (a sideways position clear of the object) and is protected from further hits for a moment.
+   * `speed` and `yaw` override what is left of the speed and which way the car ends up pointing.
    */
-  crash({ clearX }) {
+  crash({ clearX, speed, yaw }) {
     const p = this.params;
     this.crashes += 1;
     this.crashTime = p.crashTime;
     this.shield = p.crashTime + p.crashGrace;
     this.crashTarget = clamp(clearX, -p.maxX, p.maxX);
     this.crashSide = this.crashTarget >= this.x ? 1 : -1;
-    this.speed *= p.crashSpeed;
-    this.yaw = clamp(this.crashSide * 0.4, -p.maxYaw, p.maxYaw);
+    this.speed = speed ?? this.speed * p.crashSpeed;
+    this.yaw = clamp(yaw ?? this.crashSide * 0.4, -p.maxYaw, p.maxYaw);
+  }
+
+  /**
+   * The car has touched the flank of another vehicle: it is put beside it at `x` and stops pointing
+   * into it. `side` is 1 if the car is to the right of the vehicle, -1 if to the left.
+   * @returns {boolean} true when this is a new scrape that cost some speed
+   */
+  sideswipe(side, x) {
+    this.x = clamp(x, -this.params.maxX, this.params.maxX);
+    if (this.yaw * side < 0) this.yaw = 0;
+    if (this.scraping > 0) return false;
+    this.speed *= this.params.scrapeSpeed;
+    this.scraping = this.params.scrapeTime;
+    return true;
   }
 
   get speedPercent() {
@@ -129,6 +147,7 @@ export class Car {
       this.crashTime = Math.max(0, this.crashTime - dt);
     }
     this.shield = Math.max(0, this.shield - dt);
+    this.scraping = Math.max(0, this.scraping - dt);
 
     this.offRoad = Math.abs(this.x) > p.roadEdge;
     this.lean = approach(this.lean, steer, 6 * dt);

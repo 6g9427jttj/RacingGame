@@ -13,7 +13,7 @@ export class ResultsState {
   }
 
   #defaults() {
-    return { finished: false, time: 0, laps: 0, lapTimes: [], bestLap: null, distance: 0, trackName: '', record: null };
+    return { finished: false, time: 0, laps: 0, lapTimes: [], bestLap: null, distance: 0, trackName: '', modeName: '', crashes: 0, record: null };
   }
 
   enter(stats = {}) {
@@ -43,7 +43,9 @@ export class ResultsState {
     const top = safe.top + 34;
     drawText(ctx, stats.finished ? 'Finished' : 'Race ended', width / 2, top, { size: 38 });
     if (stats.trackName) {
-      drawText(ctx, stats.trackName, width / 2, top + 28, { size: 14, weight: 500, color: '#9aa3b8' });
+      const crashes = stats.crashes === 1 ? '1 crash' : `${stats.crashes} crashes`;
+      const line = [stats.trackName, stats.modeName, crashes].filter(Boolean).join('  ·  ');
+      drawText(ctx, line, width / 2, top + 28, { size: 14, weight: 500, color: '#9aa3b8' });
     }
     if (stats.finished) {
       drawText(ctx, formatTime(stats.time), width / 2, top + 66, { size: 32 });

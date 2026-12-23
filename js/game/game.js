@@ -11,6 +11,8 @@ import { loadTiltSettings } from '../input/tilt-settings.js';
 import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
 import { loadWorld } from './world.js';
+import { parseMode } from './modes.js';
+import { Traffic } from './traffic.js';
 import { loadTuning } from './tuning.js';
 import { createCarArt } from '../render/car-art.js';
 import { InputManager } from '../input/input.js';
@@ -22,9 +24,14 @@ import { ResultsState } from './states/results.js';
 const TILT_STATUSES_NEEDING_FALLBACK = new Set(['unsupported', 'insecure', 'denied', 'no-data']);
 
 export class Game {
-  constructor({ canvas, rotateOverlay = null, pauseOverlay = null, allowAnyOrientation = false, trackId = null }) {
+  /** `mode`: see modes.js (the last one chosen when omitted). `seed` makes the traffic repeatable. */
+  constructor({ canvas, rotateOverlay = null, pauseOverlay = null, allowAnyOrientation = false, trackId = null, mode = null, seed = null }) {
     this.canvas = canvas;
     this.trackId = trackId;
+    this.mode = parseMode(mode, parseMode(storage.get('mode', null)));
+    this.seed = seed === null || seed === '' || !Number.isFinite(Number(seed)) ? null : Number(seed);
+    /** Traffic already set up for the coming race (the countdown shows it). */
+    this.nextTraffic = null;
     /** The loaded track and its renderer, or null while loading / if loading failed. */
     this.world = null;
     this.worldError = null;
@@ -82,6 +89,28 @@ export class Game {
       debug.log(`track failed: ${error.message}`);
     }
     return this.world;
+  }
+
+  /** Chooses the kind of race and remembers it. */
+  setMode(mode) {
+    this.mode = parseMode(mode, this.mode);
+    storage.set('mode', this.mode);
+  }
+
+  /** Puts the traffic for the coming race on the road; null when the road is to be empty. */
+  prepareTraffic() {
+    const track = this.world?.track;
+    const seed = this.seed ?? Math.floor(Math.random() * 2 ** 31);
+    this.nextTraffic =
+      track && this.mode ? new Traffic({ lanes: track.lanes, roadWidth: track.roadWidth, level: this.mode, seed }) : null;
+    return this.nextTraffic;
+  }
+
+  /** The race takes over the prepared traffic (or gets fresh traffic if it starts without a countdown). */
+  takeTraffic() {
+    const traffic = this.nextTraffic ?? this.prepareTraffic();
+    this.nextTraffic = null;
+    return traffic;
   }
 
   start() {
@@ -143,7 +172,9 @@ export class Game {
       this.states.tap(point.x, point.y);
     });
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'Enter' && !event.repeat && !this.paused) this.states.confirm();
+      if (this.paused) return;
+      if (event.code !== 'Enter') this.states.key(event.code);
+      else if (!event.repeat) this.states.confirm();
     });
 
     document.addEventListener('visibilitychange', () => {

@@ -184,3 +184,56 @@ test('the ground is filled from the horizon or from the top of the road, whichev
   const flatFill = flat.ctx.__calls.log.find((entry) => entry[0] === 'fillRect' && entry[3] === viewport.width && entry[2] + entry[4] === viewport.height);
   near(flatFill[2], view.cy - 1);
 });
+
+// ---- moving things (vehicles) ----------------------------------------------------------------
+
+/** Renders a road with movers that record when they are drawn and where the camera puts them. */
+function drawMovers(specs, definition = { sections: [{ hold: 600 }] }, camera = {}) {
+  const track = buildTrack(definition);
+  const renderer = new RoadRenderer({ drawDistance: 200 });
+  const ctx = mockContext();
+  const log = [];
+  const movers = specs.map(([name, z, x = 0]) => ({
+    z,
+    x,
+    length: 900,
+    draw: (_ctx, project, distance) => log.push({ name, distance, rear: project(0, 0, 0), side: project(0, 320, 0), front: project(900, 0, 0) }),
+  }));
+  renderer.render(ctx, viewport, {
+    track, position: 0, theme: getTheme(track.theme), sprites: null, background: stubBackground, offsets: { sky: 0, hills: [0, 0] }, movers, ...camera,
+  });
+  return { renderer, ctx, log };
+}
+
+test('a vehicle is placed with the same projection as the road', () => {
+  const view = makeView(viewport);
+  const { log } = drawMovers([['level', view.playerZ]]);
+  assert.equal(log.length, 1);
+  const { rear, side, front } = log[0];
+  near(rear.x, view.cx, 1e-6);
+  near(rear.y, viewport.height, 1e-6); // where the player's car stands
+  near(side.x - view.cx, (320 * view.unit) / view.cameraHeight, 1e-6);
+  assert.ok(front.y < rear.y && front.y > view.cy, 'its front is farther up the road, below the horizon');
+});
+
+test('vehicles are drawn far to near; those nearer than the car wait for drawNear', () => {
+  const { renderer, log } = drawMovers([['near', 900], ['far', 9000], ['middle', 4000]]);
+  assert.deepEqual(log.map((m) => m.name), ['far', 'middle']);
+  renderer.drawNear(mockContext());
+  assert.deepEqual(log.map((m) => m.name), ['far', 'middle', 'near']);
+});
+
+test('vehicles behind the camera or past the draw distance are left out', () => {
+  const { renderer, log } = drawMovers([['gone', -600], ['beyond', 200 * 200 + 500], ['straddling', -300]]);
+  renderer.drawNear(mockContext());
+  assert.deepEqual(log.map((m) => m.name), ['straddling'], 'one whose front is still ahead counts');
+});
+
+test('a crest hides the lower part of a vehicle beyond it', () => {
+  const hill = [{ hold: 10 }, { enter: 10, hold: 0, leave: 10, hill: 30 }, { enter: 4, hold: 0, leave: 4, hill: -30 }, { hold: 200 }];
+  const { ctx, log } = drawMovers([['beyond', 50 * 200]], { sections: hill, closeLoop: false });
+  assert.equal(log.length, 1);
+  const clips = ctx.__calls.log.filter((entry) => entry[0] === 'rect' && entry[1] === 0 && entry[2] === 0);
+  assert.equal(clips.length, 1);
+  assert.ok(clips[0][4] < viewport.height, 'clipped above the bottom of the screen');
+});

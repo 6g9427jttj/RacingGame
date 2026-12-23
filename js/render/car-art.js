@@ -1,5 +1,6 @@
 // The car, seen from behind. Painted once into a canvas (like the roadside sprites) and drawn with a
-// few per-frame effects: lean, bounce, shadow, lit brake lights. The same art will serve AI cars.
+// few per-frame effects: lean, bounce, shadow, lit brake lights. The traffic's cars use the same art
+// in other colours (see vehicle-art.js).
 
 import { roundedRect } from './ui.js';
 
@@ -8,7 +9,7 @@ export const CAR_TEXTURE = { width: 240, height: 150 };
 export const CAR_WIDTH = 640;
 
 // Where the tail lights are, as fractions of the texture, so brake lights can be lit on top of it.
-const TAIL_LIGHTS = [
+export const TAIL_LIGHTS = [
   { x: 0.1, y: 0.56, w: 0.22, h: 0.1 },
   { x: 0.68, y: 0.56, w: 0.22, h: 0.1 },
 ];
@@ -19,6 +20,9 @@ export const CAR_COLORS = {
   yellow: { body: '#f2c230', dark: '#b88d12', light: '#ffe27a' },
   green: { body: '#2fae5b', dark: '#1d7339', light: '#6fe39a' },
   purple: { body: '#8b4be0', dark: '#5a2c9a', light: '#b98aff' },
+  white: { body: '#e3e6ec', dark: '#a9aebb', light: '#ffffff' },
+  silver: { body: '#a7adba', dark: '#6f7582', light: '#d5d9e2' },
+  black: { body: '#3a4050', dark: '#1d2029', light: '#646c80' },
 };
 
 /** Paints the car into a canvas. quality scales the texture size. */

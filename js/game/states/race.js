@@ -1,14 +1,19 @@
 // Race screen: the car drives for real (physics, chase camera, pedals, off-road shake) and the race
-// rules count laps and times (race-progress.js). Rivals come later.
+// rules count laps and times (race-progress.js). In the traffic modes the road is shared with other
+// vehicles (traffic.js, contact.js). Rivals come later.
 
 import { debug } from '../../core/debug.js';
+import { clamp } from '../../core/math.js';
 import { storage } from '../../core/storage.js';
 import { CAR_WIDTH, drawCar } from '../../render/car-art.js';
+import { trafficMovers } from '../../render/traffic-view.js';
 import { drawText, fillVerticalGradient, roundedRect } from '../../render/ui.js';
 import { ChaseCamera } from '../camera.js';
 import { autopilotSteer } from '../autopilot.js';
 import { Car } from '../car.js';
 import { findCollision } from '../collision.js';
+import { findContacts, resolveContacts } from '../contact.js';
+import { modeName, recordsKey } from '../modes.js';
 import { formatTime, RaceProgress } from '../race-progress.js';
 import { getRecords, submitResult } from '../records.js';
 
@@ -19,6 +24,8 @@ const ROLL_OUT_BRAKE = 0.45; // after the finish line the car brakes by itself
 const ROLL_OUT_SPEED = 300; // ...until it is this slow (units/s)
 const ROLL_OUT_MAX = 3.5; // seconds; the results come at the latest then
 const SHAKE_ZOOM = 1.02; // the picture is enlarged slightly while shaking so the edges never show a gap
+const JOLT_SECONDS = 0.25; // the little jerk when touching another vehicle
+const WARN_DISTANCE = 6000; // somebody coming up from this close behind is announced
 
 export class RaceState {
   constructor(game) {
@@ -27,6 +34,7 @@ export class RaceState {
     this.car.params = game.tuning; // shared object: the tuning panel edits it live
     this.camera = new ChaseCamera();
     this.progress = null;
+    this.traffic = null;
     this.reset();
   }
 
@@ -38,15 +46,21 @@ export class RaceState {
     this.camera.snap(0, 0);
     this.prev = { z: 0, x: 0, yaw: 0 };
     this.flash = 0; // 1 right after a crash, fades to 0 (white flash over the picture)
+    this.jolt = 0; // 1 right after touching another vehicle, fades to 0 (shakes the picture)
+    this.clock = 0; // seconds on this screen, runs on after the finish (blinking indicators)
+    this.rollX = 0; // where the car pulls to after the finish
     this.phase = 'racing'; // 'racing', then 'rollout' (finish line passed, the car brakes by itself)
     this.rollTime = 0;
     this.banner = null; // { title, sub, color, age }: the lap message in the middle of the screen
     this.result = null; // what the results screen shows, worked out at the finish line
-    this.records = this.game.world?.track.id ? getRecords(storage, this.game.world.track.id) : null;
+    this.mode = this.game.mode;
+    this.recordsId = track?.id ? recordsKey(track.id, this.mode) : null;
+    this.records = this.recordsId ? getRecords(storage, this.recordsId) : null;
   }
 
   enter() {
     this.reset();
+    this.traffic = this.game.takeTraffic();
     this.game.pedals.show();
   }
 
@@ -65,8 +79,9 @@ export class RaceState {
     this.prev.x = car.x;
     this.prev.yaw = car.yaw;
 
+    this.clock += dt;
     const driving = this.phase === 'racing';
-    car.update(dt, driving ? input : { steer: autopilotSteer(car), brake: ROLL_OUT_BRAKE }, world.track);
+    car.update(dt, driving ? input : { steer: autopilotSteer(car, this.rollX), brake: ROLL_OUT_BRAKE }, world.track);
     if (car.canCrash) {
       const hit = findCollision(world.track, this.prev.z, car.z, car.x);
       if (hit) {
@@ -75,6 +90,15 @@ export class RaceState {
       }
     }
     this.flash = Math.max(0, this.flash - dt / FLASH_SECONDS);
+    this.jolt = Math.max(0, this.jolt - dt / JOLT_SECONDS);
+    if (this.traffic) {
+      const roadHalf = world.track.roadWidth / 2;
+      this.traffic.update(dt, { z: car.z, x: car.x, speed: car.speed });
+      const contacts = findContacts(this.traffic.vehicles, car, this.prev, roadHalf);
+      const effect = resolveContacts(car, contacts, { roadHalf, crashes: driving });
+      if (effect === 'crash') this.flash = 1;
+      else if (effect) this.jolt = 1;
+    }
     this.camera.lag = tuning.cameraLag;
     this.camera.yawLag = tuning.cameraYawLag;
     this.camera.update(dt, car.x, car.yaw);
@@ -111,7 +135,14 @@ export class RaceState {
       };
     } else if (event.type === 'finish') {
       const progress = this.progress;
-      const record = track.id ? submitResult(storage, track.id, { total: progress.totalTime, bestLap: progress.bestLap }) : null;
+      const record = this.recordsId
+        ? submitResult(storage, this.recordsId, { total: progress.totalTime, bestLap: progress.bestLap })
+        : null;
+      // With traffic about, stay in the nearest lane; on an empty road, pull to the middle.
+      if (this.traffic) {
+        const lanes = Array.from({ length: track.lanes }, (_, lane) => this.traffic.laneX(lane));
+        this.rollX = lanes.reduce((best, x) => (Math.abs(x - this.car.x) < Math.abs(best - this.car.x) ? x : best));
+      }
       this.result = { finished: true, record };
       this.banner = { title: 'FINISH!', sub: formatTime(progress.totalTime), color: '#5dff8a', age: 0 };
       this.phase = 'rollout';
@@ -134,6 +165,8 @@ export class RaceState {
       bestLap: progress.bestLap,
       distance: this.car.z,
       trackName: this.game.world?.track.name ?? '',
+      modeName: modeName(this.mode),
+      crashes: this.car.crashes,
       record: this.result?.record ?? null,
     });
   }
@@ -160,22 +193,31 @@ export class RaceState {
     // Off the road the whole picture judders, the harder the faster you go; a crash shakes it hard.
     const crashing = car.crashTime > 0;
     const crashProgress = crashing ? 1 - car.crashTime / car.params.crashTime : 1;
-    const shaking = crashing || (car.offRoad && percent > 0.05);
-    if (shaking) {
-      const amount = Math.max(car.offRoad ? 1 + 2.5 * percent : 0, crashing ? 9 * (1 - crashProgress) : 0);
-      ctx.save();
-      ctx.translate(width / 2 + Math.sin(this.time * 83) * amount, height / 2 + Math.sin(this.time * 61 + 1) * amount);
+    const shaking = crashing || this.jolt > 0 || (car.offRoad && percent > 0.05);
+    const shake = () => {
+      if (!shaking) return;
+      const amount = Math.max(
+        car.offRoad ? 1 + 2.5 * percent : 0,
+        crashing ? 9 * (1 - crashProgress) : 0,
+        5 * this.jolt,
+      );
+      ctx.translate(width / 2 + Math.sin(this.clock * 83) * amount, height / 2 + Math.sin(this.clock * 61 + 1) * amount);
       ctx.scale(SHAKE_ZOOM, SHAKE_ZOOM);
       ctx.translate(-width / 2, -height / 2);
-    }
-    world.render(ctx, viewport, z - world.renderer.playerZ, camX, camYaw, tuning.parallax);
-    if (shaking) ctx.restore();
+    };
+    const half = world.track.roadWidth / 2;
+    const movers = this.traffic
+      ? trafficMovers(this.traffic.vehicles, { alpha, time: this.clock, roadHalf: half, player: { z, x: carX } })
+      : [];
+    ctx.save();
+    shake();
+    world.render(ctx, viewport, z - world.renderer.playerZ, camX, camYaw, tuning.parallax, movers);
+    ctx.restore();
 
     // The car sits where the road meets the bottom of the screen; the camera lags behind it
     // sideways, so steering shifts the car across the screen before the view catches up.
     const view = world.renderer.view;
     const perUnit = view.unit / view.cameraHeight; // screen units per world unit at the car's distance
-    const half = world.track.roadWidth / 2;
     const bounce =
       Math.sin(this.time * 47) * 0.8 * percent + (car.offRoad ? Math.sin(this.time * 93) * 2.4 * percent : 0);
     drawCar(ctx, this.game.carArt, view.cx + (carX - camX) * half * perUnit, height - 10, CAR_WIDTH * perUnit, {
@@ -184,6 +226,12 @@ export class RaceState {
       bounce,
       braking: car.braking,
     });
+    // Vehicles that are nearer than the car (beside and behind it) go on top of it.
+    ctx.save();
+    shake();
+    world.renderer.drawNear(ctx);
+    ctx.restore();
+    if (this.traffic) this.#drawWarnings(ctx, { z, camX, alpha, perUnit: perUnit * half, centre: view.cx });
 
     // HUD (a proper one comes in Part 6): steering meter, timer, speed.
     const meterWidth = 200;
@@ -214,6 +262,14 @@ export class RaceState {
         align: 'right',
         weight: 500,
         color: progress.bestLap !== null ? '#5dff8a' : '#9aa3b8',
+      });
+    }
+    if (this.mode) {
+      drawText(ctx, modeName(this.mode), width - safe.right - 16, safe.top + 88, {
+        size: 12,
+        align: 'right',
+        weight: 500,
+        color: '#e8ecf4',
       });
     }
     drawText(ctx, 'Tap here to end', safe.left + 12, safe.top + 23, {
@@ -249,6 +305,33 @@ export class RaceState {
     debug.set('yaw', `${((car.yaw * 180) / Math.PI).toFixed(1)}° (cam ${((camYaw * 180) / Math.PI).toFixed(1)}°)`);
     debug.set('road turn', `${car.roadTurn.toFixed(2)} rad/s`);
     debug.set('crashes', String(car.crashes));
+    debug.set('traffic', this.traffic ? `${this.traffic.vehicles.length} vehicles` : 'none');
     debug.set('lap', `${progress.lap}/${progress.laps}  z ${Math.round(car.z % world.track.length)} / ${world.track.length}`);
+  }
+
+  /** Arrows at the bottom edge for vehicles coming up behind, where the camera cannot see them yet. */
+  #drawWarnings(ctx, { z, camX, alpha, perUnit, centre }) {
+    const { width, height, safe } = this.game.viewport;
+    const { car } = this;
+    for (const v of this.traffic.vehicles) {
+      const rear = v.prevZ + (v.z - v.prevZ) * alpha;
+      const gap = z - (rear + v.length); // how far its front is behind the car's rear
+      // Only those really behind: not the ones alongside or being passed, and not the far-off slow ones.
+      if (gap < -300 || gap > WARN_DISTANCE || (v.speed < car.speed + 250 && gap > 1200)) continue;
+      const x = clamp(centre + (v.x - camX) * perUnit, safe.left + 110, width - safe.right - 110);
+      const y = height - 12;
+      ctx.globalAlpha = clamp(1 - gap / WARN_DISTANCE, 0.3, 1);
+      ctx.fillStyle = '#ffb020';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 9);
+      ctx.lineTo(x + 15, y + 7);
+      ctx.lineTo(x - 15, y + 7);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 }

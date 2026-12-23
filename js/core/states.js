@@ -7,6 +7,7 @@
 //   render(ctx, alpha) draw one frame
 //   tap(x, y)         a tap/click in logical coordinates (counts as a user gesture)
 //   confirm()         the Enter key
+//   key(code)         any other key press (KeyboardEvent.code)
 //
 // change() calls made while a state is being updated or rendered are queued and applied right
 // after that call returns, so a state can safely switch itself from inside update().
@@ -59,6 +60,10 @@ export class StateMachine {
   /** Keyboard "confirm" (Enter). States that react to taps usually react to this the same way. */
   confirm() {
     this.#dispatch('confirm');
+  }
+
+  key(code) {
+    this.#dispatch('key', code);
   }
 
   #dispatch(method, ...args) {

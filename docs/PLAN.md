@@ -8,7 +8,7 @@ A phone-first racing game as a clean HTML5 / CSS / JS web app, steered by tiltin
 - Rendering: Canvas 2D, pseudo-3D "behind the car" view (OutRun style). The simulation is kept separate from the renderer so the renderer can be swapped later.
 - Orientation: landscape, phone held like a steering wheel.
 - Controls: tilt to steer; GAS button bottom-right, BRAKE button bottom-left.
-- Mode: race against AI opponents with light traffic (to be confirmed).
+- Modes: time trial on an empty road, and a traffic mode with three densities (no opponents). Racing against AI rivals comes later.
 - Hosting: GitHub Pages from `main`.
 
 Open questions still to confirm: camera/style, pedals, game mode, visual style, test devices, which optional HTML5 extras to include.
@@ -63,9 +63,12 @@ Each part is finished and committed on its own. Tick the box when done.
     - Start: a grid behind the line, staggered, released by the countdown.
     - The ghost car of the best lap (Part 8) reuses the same moving-thing rendering, driven by a recording instead of a driver.
     - Open questions: how many rivals (3 to 5 suggested).
-- [ ] **Part 5b: Traffic mode.** No opponents: the player alone against the clock, with other road users who follow German right-hand traffic rules. Three densities (light, medium, heavy), each rising and falling along the way.
+- [x] **Part 5b: Traffic mode.** No opponents: the player alone against the clock, with other road users who follow German right-hand traffic rules. Three densities (light, medium, heavy), each rising and falling along the way.
   - [x] Traffic behaviour (`js/game/traffic.js`, pure logic, seeded, `tests/traffic.test.mjs`). Drivers keep as far right as their speed allows, overtake on the left only (no passing on the right except slowly past a queue of 60 km/h or less), are more patient in the middle lane than in the left one, trucks stay out of the left lane, indicators come on before every lane change, a lane change is given up if the player is alongside, and they make room for somebody much faster. Following distance uses the "intelligent driver model". Only a window around the player is simulated; new vehicles appear out of sight (far ahead, or from behind when the player is slow).
-  - [ ] Drawing the vehicles, collisions with the player, mode selection on the menu (and `?traffic=1..3`), records per mode.
+  - [x] Vehicles drawn in the road renderer (`js/render/road.js` takes a list of moving things and places them with the road's own projection, far to near, clipped behind crests; those nearer than the car are drawn over it). Cars, vans and trucks have a painted rear face and flat sides, so one alongside is a solid body (`js/render/vehicle-art.js`, `traffic-view.js`). Brake lights and blinking indicators; arrows announce traffic from behind.
+  - [x] Contacts (`js/game/contact.js`): running into the back of somebody at more than 30 km/h relative speed is a crash, slower is a bump; touching a flank pushes the car off and costs 10% of its speed.
+  - [x] Race choice on the menu (`js/game/modes.js`), `?traffic=0..3` and `?seed=`, records per track and kind of race.
+  - Tested: unit tests for behaviour, drawing order and contacts, and a browser run of the whole flow. **Not yet tried on a phone:** how dense the three levels feel, and whether the warnings and side contacts feel fair.
 - [ ] **Part 6: UI, menus, settings.** HUD, main menu, settings (sensitivity, invert, re-calibrate, sound), first-run tutorial, best times in localStorage.
 - [ ] **Part 7: Audio and haptics.** Web Audio synthesized engine sound (pitch follows speed), sound effects, music, mute, vibration where supported.
 - [ ] **Part 8: Content and progression.** 3+ tracks, 2-3 cars with different stats, difficulty levels, ghost car of the best lap.

@@ -18,8 +18,15 @@
 //   2. Draw in batched layers (all dark stripes in one path, all light stripes in another, ...) so
 //      the whole road costs about seven fills instead of five fills per segment. Sprites follow,
 //      far to near, clipped at the hill crest.
+//
+// Moving things (other vehicles) are placed with the same projection and drawn between the sprites,
+// far to near. Each is `{ z, x, length, draw(ctx, project, distance) }`: z = distance along the
+// track of its rear, x = sideways position in road half-widths. `project(along, across, up)` gives
+// the screen point that is `along` units ahead of its rear, `across` units right of its centre line
+// and `up` units above the road. Those nearer than the player's car are held back for drawNear(),
+// which is called after the car has been drawn.
 
-import { mod } from '../core/math.js';
+import { clamp, mod } from '../core/math.js';
 import { findSegment, heightAt } from '../game/track.js';
 import { hexToRgb } from './themes.js';
 
@@ -54,6 +61,10 @@ export function projectPoint(camX, camY, camZ, view) {
   };
 }
 
+const NEAR_PLANE = 400; // moving things are cut off this close to the camera
+
+const farthestFirst = (a, b) => b.distance - a.distance;
+
 const HAZE_UP = 34; // logical units of haze above its centre line
 const HAZE_DOWN = 44; // ... and below it
 
@@ -85,6 +96,9 @@ export class RoadRenderer {
   #xF; #yF; #wF; // far edge
   #xB; #yB; #wB; // near edge after clipping against hills
   #clip; // lowest visible screen y when this segment is reached
+  #cxN; #cdx; // the road centre's sideways position at the near edge and how far it moves across the segment
+  #near = []; // moving things nearer than the player's car
+  #scene = null; // the camera of the last frame, for moving things
   #visible;
   #segments;
 
@@ -104,6 +118,8 @@ export class RoadRenderer {
     this.#yB = new Float64Array(n);
     this.#wB = new Float64Array(n);
     this.#clip = new Float64Array(n);
+    this.#cxN = new Float64Array(n);
+    this.#cdx = new Float64Array(n);
     this.#visible = new Uint8Array(n);
     this.#segments = new Array(n).fill(null);
   }
@@ -122,8 +138,9 @@ export class RoadRenderer {
    *   x         lateral position, -1 .. 1 = left .. right road edge
    *   yaw       camera heading relative to the road, radians (positive = looking right of the road)
    *   offsets   { sky, hills: [] } sideways scroll of the backdrop layers in screen units
+   *   movers    moving things to draw (see the top of this file)
    */
-  render(ctx, viewport, { track, position, x: playerX = 0, yaw = 0, theme, sprites = null, background, offsets }) {
+  render(ctx, viewport, { track, position, x: playerX = 0, yaw = 0, theme, sprites = null, background, offsets, movers = [] }) {
     const t0 = performance.now();
     const view = makeView(viewport, this);
     this.view = view;
@@ -171,6 +188,8 @@ export class RoadRenderer {
       const xFar = curveX + curveDx;
       curveX = xFar;
       curveDx += seg.curve;
+      this.#cxN[n] = xNear;
+      this.#cdx[n] = xFar - xNear;
 
       if (zN <= cameraDepth) continue; // behind the camera
 
@@ -303,43 +322,105 @@ export class RoadRenderer {
     ctx.fillRect(0, -HAZE_UP, W, HAZE_UP + HAZE_DOWN);
     ctx.restore();
 
-    // ---- sprites, far to near, hidden parts clipped at the hill crest -----------------------
+    // ---- moving things: sort them into the distance ----------------------------------------
+    this.#scene = {
+      cx,
+      cy,
+      unit,
+      cameraDepth,
+      camX,
+      camY,
+      half,
+      len,
+      depth,
+      shift: basePercent * len, // how far the camera is into its first segment
+      width: W,
+      height: H,
+    };
+    this.#near.length = 0;
+    const far = [];
+    for (const mover of movers) {
+      const distance = mover.z - position;
+      if (distance + mover.length <= NEAR_PLANE || distance >= (depth - 1) * len) continue;
+      const segment = clamp(Math.floor((Math.max(distance, NEAR_PLANE) + basePercent * len) / len), 0, depth - 1);
+      (distance < view.playerZ ? this.#near : far).push({ mover, distance, segment });
+    }
+    far.sort(farthestFirst);
+    this.#near.sort(farthestFirst);
+
+    // ---- sprites and moving things, far to near, hidden parts clipped at the hill crest ------
     // The farthest third fades out, so trees dissolve into the haze instead of popping in.
     let drawn = 0;
-    if (sprites) {
-      const clip = this.#clip;
-      const sN = this.#sN;
-      const fadeFrom = depth * 0.65;
-      for (let n = depth - 1; n >= 0; n -= 1) {
-        const scale = sN[n];
-        if (scale === 0) continue;
-        const list = segs[n].sprites;
-        if (list.length === 0) continue;
-        ctx.globalAlpha = n > fadeFrom ? (depth - n) / (depth - fadeFrom) : 1;
-        for (let i = 0; i < list.length; i += 1) {
-          const item = list[i];
-          const art = sprites[item.sprite];
-          if (!art) continue;
-          const destW = scale * art.width * item.scale * unit;
-          if (destW < 0.6 || destW > W * 4) continue;
-          const destH = destW * art.aspect;
-          const destX = this.#xN[n] + scale * item.offset * half * unit - destW / 2;
-          const destY = this.#yN[n] - destH;
-          if (destX >= W || destX + destW <= 0) continue;
-          const hidden = Math.max(0, destY + destH - clip[n]);
-          if (hidden >= destH) continue;
-          const image = art.image;
-          const keep = 1 - hidden / destH;
-          ctx.drawImage(image, 0, 0, image.width, image.height * keep, destX, destY, destW, destH - hidden);
-          drawn += 1;
-        }
+    let next = 0;
+    const clip = this.#clip;
+    const sN = this.#sN;
+    const fadeFrom = depth * 0.65;
+    for (let n = depth - 1; n >= 0; n -= 1) {
+      // Vehicles standing in this segment are farther away than the scenery at its near edge.
+      while (next < far.length && far[next].segment >= n) this.#drawMover(ctx, far[next++]);
+      const scale = sN[n];
+      if (!sprites || scale === 0) continue;
+      const list = segs[n].sprites;
+      if (list.length === 0) continue;
+      ctx.globalAlpha = n > fadeFrom ? (depth - n) / (depth - fadeFrom) : 1;
+      for (let i = 0; i < list.length; i += 1) {
+        const item = list[i];
+        const art = sprites[item.sprite];
+        if (!art) continue;
+        const destW = scale * art.width * item.scale * unit;
+        if (destW < 0.6 || destW > W * 4) continue;
+        const destH = destW * art.aspect;
+        const destX = this.#xN[n] + scale * item.offset * half * unit - destW / 2;
+        const destY = this.#yN[n] - destH;
+        if (destX >= W || destX + destW <= 0) continue;
+        const hidden = Math.max(0, destY + destH - clip[n]);
+        if (hidden >= destH) continue;
+        const image = art.image;
+        const keep = 1 - hidden / destH;
+        ctx.drawImage(image, 0, 0, image.width, image.height * keep, destX, destY, destW, destH - hidden);
+        drawn += 1;
       }
-      ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = 1;
 
     this.stats.segments = visibleCount;
     this.stats.sprites = drawn;
     this.stats.ms = performance.now() - t0;
+  }
+
+  /** Draws the moving things that are nearer than the player's car; call after drawing the car. */
+  drawNear(ctx) {
+    for (const item of this.#near) this.#drawMover(ctx, item);
+  }
+
+  #drawMover(ctx, { mover, distance, segment }) {
+    const { cx, cy, unit, cameraDepth, camX, camY, half, len, depth, shift, width, height } = this.#scene;
+    const lateral = mover.x * half - camX;
+    const project = (along, across, up) => {
+      const d = Math.max(NEAR_PLANE, distance + along);
+      const t = (d + shift) / len;
+      const n = clamp(Math.floor(t), 0, depth - 1);
+      const f = t - n;
+      const { y1, y2 } = this.#segments[n];
+      const s = (cameraDepth / d) * unit;
+      return {
+        x: cx + s * (this.#cxN[n] + this.#cdx[n] * f + lateral + across),
+        y: cy - s * (y1 + (y2 - y1) * f + up - camY),
+      };
+    };
+
+    const clipY = this.#clip[segment];
+    const fadeFrom = depth * 0.65;
+    ctx.save();
+    if (clipY < height) {
+      // a crest hides the lower part
+      ctx.beginPath();
+      ctx.rect(0, 0, width, clipY);
+      ctx.clip();
+    }
+    ctx.globalAlpha = segment > fadeFrom ? (depth - segment) / (depth - fadeFrom) : 1;
+    mover.draw(ctx, project, distance);
+    ctx.restore();
   }
 
   #haze(ctx, color) {
