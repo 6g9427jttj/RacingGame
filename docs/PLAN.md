@@ -62,7 +62,10 @@ Each part is finished and committed on its own. Tick the box when done.
     - Fairness: mild rubber banding (at most about 5% faster or slower depending on the gap) on easy and normal, none on hard; difficulty levels belong to Part 8.
     - Start: a grid behind the line, staggered, released by the countdown.
     - The ghost car of the best lap (Part 8) reuses the same moving-thing rendering, driven by a recording instead of a driver.
-    - Open questions: how many rivals (3 to 5 suggested), and whether slow traffic cars on the road should come as a separate mode.
+    - Open questions: how many rivals (3 to 5 suggested).
+- [ ] **Part 5b: Traffic mode.** No opponents: the player alone against the clock, with other road users who follow German right-hand traffic rules. Three densities (light, medium, heavy), each rising and falling along the way.
+  - [x] Traffic behaviour (`js/game/traffic.js`, pure logic, seeded, `tests/traffic.test.mjs`). Drivers keep as far right as their speed allows, overtake on the left only (no passing on the right except slowly past a queue of 60 km/h or less), are more patient in the middle lane than in the left one, trucks stay out of the left lane, indicators come on before every lane change, a lane change is given up if the player is alongside, and they make room for somebody much faster. Following distance uses the "intelligent driver model". Only a window around the player is simulated; new vehicles appear out of sight (far ahead, or from behind when the player is slow).
+  - [ ] Drawing the vehicles, collisions with the player, mode selection on the menu (and `?traffic=1..3`), records per mode.
 - [ ] **Part 6: UI, menus, settings.** HUD, main menu, settings (sensitivity, invert, re-calibrate, sound), first-run tutorial, best times in localStorage.
 - [ ] **Part 7: Audio and haptics.** Web Audio synthesized engine sound (pitch follows speed), sound effects, music, mute, vibration where supported.
 - [ ] **Part 8: Content and progression.** 3+ tracks, 2-3 cars with different stats, difficulty levels, ghost car of the best lap.
