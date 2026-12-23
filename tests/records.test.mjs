@@ -95,53 +95,55 @@ test('lap events say how much faster or slower than the best lap so far', () => 
 
 const loadTrack = (id) => buildTrack(JSON.parse(readFileSync(new URL(`../tracks/${id}.json`, import.meta.url), 'utf8')));
 
-for (const id of ['forest', 'desert']) {
-  test(`${id}: the autopilot rolls the car out from top speed after the finish line, on the road`, () => {
-    const track = loadTrack(id);
-    const car = new Car();
-    car.z = track.length - 200;
-    car.speed = car.params.maxSpeed;
-    let steps = 0;
-    let offSteps = 0;
-    while (car.speed > 300 && steps < 60 * 10) {
-      car.update(1 / 60, { steer: autopilotSteer(car), brake: 0.45 }, track);
-      if (car.offRoad) offSteps += 1;
-      steps += 1;
+for (const handling of ['direct', 'classic']) {
+  for (const id of ['forest', 'desert']) {
+    test(`${id}, ${handling}: the autopilot rolls the car out from top speed after the finish line, on the road`, () => {
+      const track = loadTrack(id);
+      const car = new Car({ handling });
+      car.z = track.length - 200;
+      car.speed = car.params.maxSpeed;
+      let steps = 0;
+      let offSteps = 0;
+      while (car.speed > 300 && steps < 60 * 10) {
+        car.update(1 / 60, { steer: autopilotSteer(car), brake: 0.45 }, track);
+        if (car.offRoad) offSteps += 1;
+        steps += 1;
+      }
+      assert.ok(car.speed <= 300, 'the car comes to a stop');
+      assert.ok(steps / 60 < 4, `rolled out in ${(steps / 60).toFixed(1)} s`);
+      assert.equal(offSteps, 0);
+      assert.ok(Math.abs(car.x) < 0.5);
+      assert.ok(car.z - (track.length - 200) < 14000, 'stops within about 70 segments');
+    });
+  }
+
+  test(`${handling}: the autopilot also steers a moving car back to the road from the side`, () => {
+    const track = buildTrack({ sections: [{ hold: 400 }] });
+    const car = new Car({ handling });
+    car.speed = 6000;
+    car.x = 0.9;
+    for (let i = 0; i < 60 * 4; i += 1) car.update(1 / 60, { steer: autopilotSteer(car), throttle: 0.3 }, track);
+    assert.ok(Math.abs(car.x) < 0.15, `x=${car.x}`);
+  });
+
+  test(`${handling}: the autopilot laps both tracks when it also brakes for bends`, () => {
+    for (const id of ['forest', 'desert']) {
+      const track = loadTrack(id);
+      const car = new Car({ handling });
+      let crashes = 0;
+      let steps = 0;
+      while (car.z < track.length && steps < 60 * 120) {
+        let ahead = 0;
+        const here = Math.floor(car.z / track.segmentLength);
+        for (let i = 1; i <= 35; i += 1) ahead = Math.max(ahead, Math.abs(track.segments[(here + i) % track.segments.length].curve));
+        const safe = 2.8 / Math.max(ahead, 0.01);
+        const before = car.z;
+        car.update(1 / 60, { steer: autopilotSteer(car), throttle: car.speedPercent < safe ? 1 : 0, brake: car.speedPercent > safe * 1.08 ? 1 : 0 }, track);
+        if (findCollision(track, before, car.z, car.x)) crashes += 1;
+        steps += 1;
+      }
+      assert.ok(car.z >= track.length, `${id}: not finished`);
+      assert.equal(crashes, 0, id);
     }
-    assert.ok(car.speed <= 300, 'the car comes to a stop');
-    assert.ok(steps / 60 < 4, `rolled out in ${(steps / 60).toFixed(1)} s`);
-    assert.equal(offSteps, 0);
-    assert.ok(Math.abs(car.x) < 0.5);
-    assert.ok(car.z - (track.length - 200) < 14000, 'stops within about 70 segments');
   });
 }
-
-test('the autopilot also steers a moving car back to the road from the side', () => {
-  const track = buildTrack({ sections: [{ hold: 400 }] });
-  const car = new Car();
-  car.speed = 6000;
-  car.x = 0.9;
-  for (let i = 0; i < 60 * 4; i += 1) car.update(1 / 60, { steer: autopilotSteer(car), throttle: 0.3 }, track);
-  assert.ok(Math.abs(car.x) < 0.15, `x=${car.x}`);
-});
-
-test('the autopilot laps both tracks when it also brakes for bends', () => {
-  for (const id of ['forest', 'desert']) {
-    const track = loadTrack(id);
-    const car = new Car();
-    let crashes = 0;
-    let steps = 0;
-    while (car.z < track.length && steps < 60 * 120) {
-      let ahead = 0;
-      const here = Math.floor(car.z / track.segmentLength);
-      for (let i = 1; i <= 35; i += 1) ahead = Math.max(ahead, Math.abs(track.segments[(here + i) % track.segments.length].curve));
-      const safe = 2.8 / Math.max(ahead, 0.01);
-      const before = car.z;
-      car.update(1 / 60, { steer: autopilotSteer(car), throttle: car.speedPercent < safe ? 1 : 0, brake: car.speedPercent > safe * 1.08 ? 1 : 0 }, track);
-      if (findCollision(track, before, car.z, car.x)) crashes += 1;
-      steps += 1;
-    }
-    assert.ok(car.z >= track.length, `${id}: not finished`);
-    assert.equal(crashes, 0, id);
-  }
-});

@@ -6,14 +6,15 @@ import { GameLoop } from '../core/loop.js';
 import { StateMachine } from '../core/states.js';
 import { Viewport } from '../core/viewport.js';
 import { storage } from '../core/storage.js';
-import { TiltInput } from '../input/tilt.js';
-import { loadTiltSettings } from '../input/tilt-settings.js';
+import { TILT_DEFAULTS, TiltInput } from '../input/tilt.js';
+import { loadTiltSettings, saveTiltSettings } from '../input/tilt-settings.js';
 import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
 import { loadWorld } from './world.js';
 import { parseMode } from './modes.js';
 import { Traffic } from './traffic.js';
-import { loadTuning } from './tuning.js';
+import { loadTuning, saveTuning } from './tuning.js';
+import { nextHandling, nextSensitivity } from './steering-options.js';
 import { createCarArt } from '../render/car-art.js';
 import { InputManager } from '../input/input.js';
 import { SharePanel } from './share-panel.js';
@@ -98,6 +99,22 @@ export class Game {
   setMode(mode) {
     this.mode = parseMode(mode, this.mode);
     storage.set('mode', this.mode);
+  }
+
+  get handling() {
+    return this.tuning.handling === 'classic' ? 'classic' : 'direct';
+  }
+
+  /** Switches between direct and classic steering (remembered). */
+  toggleHandling() {
+    this.tuning.handling = nextHandling(this.handling);
+    saveTuning(this.tuning);
+  }
+
+  /** Steps the tilt sensitivity to the next level (remembered, shared with the tilt lab). */
+  cycleSensitivity() {
+    this.tilt.settings.sensitivity = nextSensitivity(this.tilt.settings.sensitivity);
+    saveTiltSettings(storage, this.tilt.settings, TILT_DEFAULTS);
   }
 
   /** Puts the traffic for the coming race on the road; null when the road is to be empty. */

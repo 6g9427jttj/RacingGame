@@ -109,6 +109,8 @@ test('race types: parsing, names and separate records', () => {
   assert.equal(modeName(3), 'Heavy traffic');
   assert.equal(recordsKey('forest', 0), 'forest', 'records from before stay with the time trial');
   assert.equal(recordsKey('forest', 2), 'forest.traffic2');
+  assert.equal(recordsKey('forest', 0, 'direct'), 'forest.direct', 'each way of steering has its own records');
+  assert.equal(recordsKey('forest', 3, 'direct'), 'forest.direct.traffic3');
 });
 
 test('only somebody right behind the car is not drawn', () => {

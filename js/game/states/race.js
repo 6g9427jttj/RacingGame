@@ -27,6 +27,8 @@ const ROLL_OUT_MAX = 3.5; // seconds; the results come at the latest then
 const SHAKE_ZOOM = 1.02; // the picture is enlarged slightly while shaking so the edges never show a gap
 const JOLT_SECONDS = 0.25; // the little jerk when touching another vehicle
 const WARN_DISTANCE = 6000; // somebody coming up from this close behind is announced
+const METER_WIDTH = 200; // the steering bar at the top
+const CENTRE_HINT_SECONDS = 6;
 
 export class RaceState {
   constructor(game) {
@@ -55,7 +57,7 @@ export class RaceState {
     this.banner = null; // { title, sub, color, age }: the lap message in the middle of the screen
     this.result = null; // what the results screen shows, worked out at the finish line
     this.mode = this.game.mode;
-    this.recordsId = track?.id ? recordsKey(track.id, this.mode) : null;
+    this.recordsId = track?.id ? recordsKey(track.id, this.mode, this.game.handling) : null;
     this.records = this.recordsId ? getRecords(storage, this.recordsId) : null;
   }
 
@@ -152,7 +154,13 @@ export class RaceState {
     }
   }
 
-  tap(x) {
+  tap(x, y) {
+    const { viewport, tilt } = this.game;
+    // Tapping the steering bar makes the way the phone is held right now "straight ahead".
+    if (y < viewport.safe.top + 60 && Math.abs(x - viewport.width / 2) < METER_WIDTH * 0.75) {
+      if (tilt.calibrate()) this.banner = { title: '', sub: 'Steering centred', color: '#5dff8a', age: BANNER_SECONDS - 1.2 };
+      return;
+    }
     // Placeholder exit: tap the left edge of the screen to end the race early.
     if (x < 70) this.#showResults();
   }
@@ -224,7 +232,7 @@ export class RaceState {
       Math.sin(this.time * 47) * 0.8 * percent + (car.offRoad ? Math.sin(this.time * 93) * 2.4 * percent : 0);
     drawCar(ctx, this.game.carArt, view.cx + (carX - camX) * half * perUnit, height - 10, CAR_WIDTH * perUnit, {
       lean: car.lean,
-      yaw: carYaw - camYaw + (crashing ? car.crashSide * 0.45 * Math.sin(crashProgress * Math.PI) : 0),
+      yaw: carYaw - camYaw + car.lean * 0.12 + (crashing ? car.crashSide * 0.45 * Math.sin(crashProgress * Math.PI) : 0),
       bounce,
       braking: car.braking,
     });
@@ -236,7 +244,7 @@ export class RaceState {
     if (this.traffic) this.#drawWarnings(ctx, { z, camX, alpha, perUnit: perUnit * half, centre: view.cx });
 
     // HUD (a proper one comes in Part 6): steering meter, timer, speed.
-    const meterWidth = 200;
+    const meterWidth = METER_WIDTH;
     const meterX = centerX - meterWidth / 2;
     const meterY = safe.top + 18;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
@@ -246,6 +254,21 @@ export class RaceState {
     ctx.fillRect(centerX + (Math.min(0, steer) * meterWidth) / 2, meterY, (Math.abs(steer) * meterWidth) / 2, 10);
     ctx.fillStyle = '#fff';
     ctx.fillRect(centerX - 1, meterY - 2, 2, 14);
+    // Direct steering: a marker shows how far to tilt to hold the line through the current bend.
+    const needed = car.params.handling === 'classic' ? 0 : clamp(car.push / car.params.sideSpeed, -1, 1);
+    if (Math.abs(needed) > 0.04) {
+      const mx = centerX + (needed * meterWidth) / 2;
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(mx, meterY + 9);
+      ctx.lineTo(mx + 6, meterY + 19);
+      ctx.lineTo(mx - 6, meterY + 19);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (this.game.tilt.active && this.clock < CENTRE_HINT_SECONDS) {
+      drawText(ctx, 'Tap the bar to re-centre', centerX, meterY + 28, { size: 11, weight: 500, color: '#e8ecf4' });
+    }
 
     const { progress } = this;
     drawText(ctx, progress.finished ? 'FINISHED' : `LAP ${progress.lap}/${progress.laps}`, width - safe.right - 16, safe.top + 23, {
@@ -281,8 +304,8 @@ export class RaceState {
       color: '#e8ecf4',
     });
     const kmh = Math.round((car.speed / tuning.maxSpeed) * DISPLAY_TOP_SPEED);
-    drawText(ctx, String(kmh), centerX + 110, height - 24, { size: 30, align: 'right' });
-    drawText(ctx, 'km/h', centerX + 116, height - 24, { size: 13, align: 'left', weight: 500, color: '#e8ecf4' });
+    drawText(ctx, String(kmh), centerX + 180, height - 24, { size: 30, align: 'right' });
+    drawText(ctx, 'km/h', centerX + 186, height - 24, { size: 13, align: 'left', weight: 500, color: '#e8ecf4' });
     if (crashing) {
       drawText(ctx, 'CRASH!', centerX, safe.top + 52, { size: 20, color: '#ff6b6b' });
     } else if (car.offRoad) {

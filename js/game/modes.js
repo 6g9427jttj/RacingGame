@@ -16,5 +16,11 @@ export function parseMode(value, fallback = 0) {
 
 export const modeName = (id) => (id ? `${MODES[id].title} traffic` : MODES[0].title);
 
-/** Records are kept per track and per mode. */
-export const recordsKey = (trackId, mode) => (mode ? `${trackId}.traffic${mode}` : trackId);
+/**
+ * Records are kept per track, per mode and per way of steering (times are not comparable across those).
+ * Times saved before there was a choice were driven with the classic steering and stay there.
+ */
+export const recordsKey = (trackId, mode, handling = 'classic') => {
+  const base = handling === 'direct' ? `${trackId}.direct` : trackId;
+  return mode ? `${base}.traffic${mode}` : base;
+};

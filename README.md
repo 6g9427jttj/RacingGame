@@ -43,19 +43,23 @@ Running into the back of somebody is a crash; touching a flank pushes you off an
 
 ## Controls
 
-- **Steer:** tilt the phone like a steering wheel (keyboard: arrow keys or A/D). The car only turns when you steer: it does not follow the road by itself, so you steer through every bend, and after turning off your line you steer back. Small tilts already steer noticeably.
+- **Steer:** tilt the phone like a steering wheel (keyboard: arrow keys or A/D). The car never follows the road by itself. There are two styles, chosen on the menu:
+  - **Direct** (default): tilting moves the car across the road, level holds your line. Bends push you outward, harder the sharper and faster, so you hold the tilt into the bend. A yellow marker under the steering bar shows how far.
+  - **Classic:** tilting turns the car like a steering wheel. After turning off your line you have to steer back.
+- **Tilt:** Low, Normal or High on the menu sets how far you have to tilt.
+- **Re-centre:** the way you hold the phone at "GO!" counts as straight ahead. If your grip has shifted, tap the steering bar at the top during the race.
 - **Gas:** hold the GAS button, bottom-right (keyboard: Up arrow or W). The car only moves while the gas is down.
-- **Brake:** hold the BRAKE button, bottom-left (keyboard: Space, Down arrow or S). Brake wins over gas.
+- **Brake:** hold the BRAKE button, bottom-left (keyboard: Space, Down arrow or S). Brake wins over gas. Braking before a sharp bend makes it much easier to hold.
 
 ## The race
 
-Three laps of the track (a track can set its own number with `"laps"`). The lap counter and lap time are at the top right; each finished lap shows its time and whether it was your best. Trees, rocks, cacti and signs are solid: hitting one costs most of your speed. After the last lap the car brakes to a stop by itself, then the results show every lap. Your best race time and best lap are remembered on the device, separately for every track and kind of race.
+Three laps of the track (a track can set its own number with `"laps"`). The lap counter and lap time are at the top right; each finished lap shows its time and whether it was your best. Trees, rocks, cacti and signs are solid: hitting one costs most of your speed. After the last lap the car brakes to a stop by itself, then the results show every lap. Your best race time and best lap are remembered on the device, separately for every track, kind of race and steering style.
 
 Address options: `?track=desert` picks the track, `?traffic=0` to `3` preselects the race (0 = time trial), `?seed=7` makes the traffic the same every time.
 
 ## Tuning the driving feel
 
-Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, how fast the car turns, an optional steering aid, off-road slowdown, camera lag and how far the view turns with the car. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
+Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, the numbers behind both steering styles, off-road slowdown, camera lag and how far the view turns with the car. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
 
 ## Run locally
 
