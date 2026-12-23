@@ -13,6 +13,7 @@ import { autopilotSteer } from '../autopilot.js';
 import { Car } from '../car.js';
 import { findCollision } from '../collision.js';
 import { findContacts, resolveContacts } from '../contact.js';
+import { headingAt } from '../track.js';
 import { modeName, recordsKey } from '../modes.js';
 import { formatTime, RaceProgress } from '../race-progress.js';
 import { getRecords, submitResult } from '../records.js';
@@ -101,7 +102,8 @@ export class RaceState {
     }
     this.camera.lag = tuning.cameraLag;
     this.camera.yawLag = tuning.cameraYawLag;
-    this.camera.update(dt, car.x, car.yaw);
+    this.camera.follow = tuning.viewFollow;
+    this.camera.update(dt, car.x, car.yaw, headingAt(world.track, car.z));
 
     if (this.banner) {
       this.banner.age += dt;
@@ -211,7 +213,7 @@ export class RaceState {
       : [];
     ctx.save();
     shake();
-    world.render(ctx, viewport, z - world.renderer.playerZ, camX, camYaw, tuning.parallax, movers);
+    world.render(ctx, viewport, z - world.renderer.playerZ, camX, camYaw, tuning.viewFollow, movers);
     ctx.restore();
 
     // The car sits where the road meets the bottom of the screen; the camera lags behind it

@@ -155,15 +155,33 @@ function drawYawed(yaw, definition = { sections: [{ hold: 300 }] }) {
   return ctx;
 }
 
-test('turning the camera shifts everything sideways by the same amount, to the opposite side', () => {
+test('turning the view pivots around the car: the road at the car stays put, the distance swings', () => {
+  const view = makeView(viewport);
+  const spots = [['car', view.playerZ], ['mid', 6000], ['far', 30000]];
+  const straight = drawMovers(spots);
+  straight.renderer.drawNear(mockContext());
+  for (const yaw of [0.05, -0.12, 0.3]) {
+    const turned = drawMovers(spots, undefined, { yaw });
+    turned.renderer.drawNear(mockContext());
+    const horizonShift = -view.cameraDepth * view.unit * Math.tan(yaw);
+    for (const [name, distance] of spots) {
+      const before = straight.log.find((m) => m.name === name).rear.x;
+      const after = turned.log.find((m) => m.name === name).rear.x;
+      // looking right moves things left, by more the farther they are
+      near(after - before, horizonShift * (1 - view.playerZ / distance), 1e-6);
+    }
+  }
+});
+
+test('turning the view keeps the road under the car and bends the far end away', () => {
   const view = makeView(viewport);
   const straight = roadXs(drawYawed(0));
-  for (const yaw of [0.05, -0.12, 0.3]) {
-    const turned = roadXs(drawYawed(yaw));
-    const expected = -view.cameraDepth * view.unit * Math.tan(yaw);
-    assert.equal(turned.length, straight.length);
-    turned.forEach((value, i) => near(value - straight[i], expected, 1e-6));
-  }
+  const turned = roadXs(drawYawed(0.2));
+  assert.equal(turned.length, straight.length);
+  const shifts = turned.map((value, i) => value - straight[i]);
+  const most = -view.cameraDepth * view.unit * Math.tan(0.2);
+  assert.ok(shifts.every((d) => d <= 1e-6 + Math.abs(most) && d >= most - 1e-6), 'never more than the horizon moves');
+  assert.ok(Math.min(...shifts) < most * 0.9, 'the far road moves nearly as much as the horizon');
 });
 
 test('the ground is filled from the horizon or from the top of the road, whichever is higher', () => {

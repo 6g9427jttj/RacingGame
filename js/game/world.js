@@ -2,6 +2,7 @@
 // plus the scrolling state of the backdrop. The race and the track lab both use it.
 
 import { buildTrack, headingAt, loadTrack } from './track.js';
+import { ChaseCameraDefaults } from './camera.js';
 import { getTheme } from '../render/themes.js';
 import { createSprites } from '../render/sprites.js';
 import { Background } from '../render/background.js';
@@ -55,20 +56,21 @@ export class World {
   /**
    * Draws the scene as seen from `position` (the camera's distance along the track).
    *   x         the camera's sideways position on the road, -1 .. 1 = road edges
-   *   yaw       how far the camera is turned away from the road direction, radians
-   *   parallax  overall strength of the backdrop's movement (1 = as designed, 0 = backdrop frozen)
+   *   yaw       how far the view is turned away from the road direction, radians
+   *   follow    how much of the car's turning the view takes over (see game/camera.js)
    *   movers    moving things such as other vehicles (see render/road.js)
    *
-   * The backdrop is a pure function of position and yaw, with no state that is stepped over time. That
-   * keeps it in step with the road at any frame rate and under interpolation. Two things move it:
-   *   - the road itself turning (a bend), by each layer's own parallax fraction, and
-   *   - the camera turning relative to the road (steering), which moves every layer, and the road
-   *     and scenery too, by the same amount, exactly like a real camera pan.
+   * The backdrop is a pure function of position and yaw, with no state that is stepped over time. It
+   * shows the direction the view looks in the world: the road's heading at the car (times `follow`,
+   * because that is all the camera takes over) plus the view's angle to the road. So it turns with the
+   * road when the car follows a bend, turns with the steering on a straight, and stands still when
+   * the car drives straight while the road curves away. A theme's `parallax` numbers only spread the
+   * layers a little apart to give the picture depth.
    */
-  render(ctx, viewport, position, x = 0, yaw = 0, parallax = 1, movers = []) {
+  render(ctx, viewport, position, x = 0, yaw = 0, follow = ChaseCameraDefaults.follow, movers = []) {
     const view = makeView(viewport, this.renderer);
     const pixelsPerRadian = view.cameraDepth * view.unit;
-    const heading = headingAt(this.track, position) * parallax;
+    const heading = headingAt(this.track, position + view.playerZ) * follow;
     const pan = Math.tan(yaw);
     this.offsets.sky = (heading * this.theme.skyParallax + pan) * pixelsPerRadian;
     this.theme.hills.forEach((layer, i) => {

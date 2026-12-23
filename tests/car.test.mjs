@@ -272,15 +272,26 @@ test('lean follows steering smoothly', () => {
 // ---- chase camera -----------------------------------------------------------------------------
 
 test('the chase camera lags behind the car and then catches up', () => {
-  const camera = new ChaseCamera({ lag: 0.1, yawLag: 0.1 });
+  const camera = new ChaseCamera({ lag: 0.1, yawLag: 0.1, follow: 0.5 });
   camera.update(DT, 1, 0.3);
   assert.ok(camera.x > 0 && camera.x < 0.5, 'moves a little in the first step');
-  assert.ok(camera.yaw > 0 && camera.yaw < 0.15);
+  assert.ok(camera.yaw > 0 && camera.yaw < 0.08);
   for (let i = 0; i < 90; i += 1) camera.update(DT, 1, 0.3);
-  assert.ok(Math.abs(camera.x - 1) < 0.01 && Math.abs(camera.yaw - 0.3) < 0.005);
+  assert.ok(Math.abs(camera.x - 1) < 0.01 && Math.abs(camera.yaw - 0.15) < 0.005, 'takes over half of the turn');
   camera.snap(-1, -0.2);
   assert.equal(camera.x, -1);
-  assert.equal(camera.yawAt(0.5), -0.2);
+  assert.equal(camera.yawAt(0.5), -0.1);
+});
+
+test('the chase camera turns with the car in the world, not with the road', () => {
+  const camera = new ChaseCamera({ follow: 0.5 });
+  camera.snap(0, 0, 0);
+  // the road swings 0.4 rad to the right while the car keeps pointing where it did
+  for (let i = 0; i < 120; i += 1) camera.update(DT, 0, -0.4, 0.4);
+  assert.ok(Math.abs(camera.yaw + 0.2) < 0.01, `view yaw ${camera.yaw}: half way between road and car`);
+  // whereas a car that follows the road takes the view with it
+  for (let i = 0; i < 120; i += 1) camera.update(DT, 0, 0, 0.4);
+  assert.ok(Math.abs(camera.yaw) < 0.01);
 });
 
 test('camera interpolation is between the last two steps', () => {

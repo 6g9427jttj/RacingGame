@@ -55,7 +55,7 @@ Address options: `?track=desert` picks the track, `?traffic=0` to `3` preselects
 
 ## Tuning the driving feel
 
-Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, how fast the car turns, an optional steering aid, off-road slowdown, camera lag and how strongly the background moves. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
+Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, how fast the car turns, an optional steering aid, off-road slowdown, camera lag and how far the view turns with the car. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
 
 ## Run locally
 

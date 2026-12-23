@@ -38,7 +38,7 @@ export class CountdownState {
       const movers = this.traffic
         ? trafficMovers(this.traffic.vehicles, { alpha, time: this.time, roadHalf: world.track.roadWidth / 2, player: { z: 0, x: 0 } })
         : [];
-      world.render(ctx, this.game.viewport, -world.renderer.playerZ, 0, 0, 1, movers);
+      world.render(ctx, this.game.viewport, -world.renderer.playerZ, 0, 0, this.game.tuning.viewFollow, movers);
       const { view } = world.renderer;
       drawCar(ctx, this.game.carArt, view.cx, height - 10, (CAR_WIDTH * view.unit) / view.cameraHeight);
       world.renderer.drawNear(ctx);

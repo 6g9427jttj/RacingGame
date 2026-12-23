@@ -15,7 +15,7 @@ const SLIDERS = [
   { key: 'offRoadLimit', label: 'Off-road speed', min: 500, max: 8000, step: 250, unit: '', digits: 0 },
   { key: 'cameraLag', label: 'Camera lag (side)', min: 0.02, max: 0.4, step: 0.01, unit: ' s', digits: 2 },
   { key: 'cameraYawLag', label: 'Camera lag (turn)', min: 0.01, max: 0.5, step: 0.01, unit: ' s', digits: 2 },
-  { key: 'parallax', label: 'Background motion', min: 0, max: 2, step: 0.05, unit: '×', digits: 2 },
+  { key: 'viewFollow', label: 'View turns with car', min: 0, max: 1, step: 0.05, unit: '×', digits: 2 },
 ];
 
 export function createTuningPanel(game) {

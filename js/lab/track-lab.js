@@ -3,6 +3,7 @@
 //
 // URL options: ?track=desert   ?dpr=1.5   ?speed=9000   ?distance=300   ?x=0.4 (fixed lateral position)
 
+import { ChaseCameraDefaults } from '../game/camera.js';
 import { debug } from '../core/debug.js';
 import { clamp } from '../core/math.js';
 import { GameLoop } from '../core/loop.js';
@@ -174,7 +175,7 @@ function render(alpha) {
   const sideways = state.sweep ? Math.cos(state.time * 0.7) * 0.42 : 0; // road half-widths per second
   const half = world.track.roadWidth / 2;
   const yaw = state.speed > 500 ? Math.asin(clamp((sideways * half) / state.speed, -1, 1)) : 0;
-  world.render(ctx, viewport, position, x, yaw);
+  world.render(ctx, viewport, position, x, yaw * ChaseCameraDefaults.follow);
   state.frameMs += (world.renderer.stats.ms - state.frameMs) * 0.1;
   debug.set('draw ms', state.frameMs.toFixed(2));
   debug.frame();

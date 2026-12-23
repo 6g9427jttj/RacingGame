@@ -9,7 +9,7 @@ export const TUNING_DEFAULTS = Object.freeze({
   ...CAR_DEFAULTS,
   cameraLag: ChaseCameraDefaults.lag,
   cameraYawLag: ChaseCameraDefaults.yawLag,
-  parallax: 1, // strength of the backdrop's movement in bends (1 = as designed)
+  viewFollow: ChaseCameraDefaults.follow, // how much of the car's turning the view takes over
 });
 
 const KEY = 'car.tuning';

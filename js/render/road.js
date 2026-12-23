@@ -19,6 +19,11 @@
 //      the whole road costs about seven fills instead of five fills per segment. Sprites follow,
 //      far to near, clipped at the hill crest.
 //
+// Turning the view (`yaw`) pivots around the player's car, like a camera that swings round behind it:
+// the road at the car stays where it is and things move more the farther away they are, up to
+// cameraDepth * unit * tan(yaw) for the backdrop. It is a shear of the scene (x minus distance past
+// the car times tan(yaw)), so straight lines stay straight.
+//
 // Moving things (other vehicles) are placed with the same projection and drawn between the sprites,
 // far to near. Each is `{ z, x, length, draw(ctx, project, distance) }`: z = distance along the
 // track of its rear, x = sideways position in road half-widths. `project(along, across, up)` gives
@@ -136,7 +141,8 @@ export class RoadRenderer {
    * Draws the whole scene.
    *   position  distance along the track of the camera's base (the car is playerZ ahead of it)
    *   x         lateral position, -1 .. 1 = left .. right road edge
-   *   yaw       camera heading relative to the road, radians (positive = looking right of the road)
+   *   yaw       camera heading relative to the road, radians (positive = looking right of the road);
+   *             the view pivots around the player's car
    *   offsets   { sky, hills: [] } sideways scroll of the backdrop layers in screen units
    *   movers    moving things to draw (see the top of this file)
    */
@@ -144,10 +150,8 @@ export class RoadRenderer {
     const t0 = performance.now();
     const view = makeView(viewport, this);
     this.view = view;
-    const { cy, unit, cameraDepth } = view;
-    // Turning the camera by `yaw` slides the whole picture sideways (to first order), so it is a
-    // single shift of the vanishing point rather than a per-point rotation.
-    const cx = view.cx - cameraDepth * unit * Math.tan(yaw);
+    const { cx, cy, unit, cameraDepth, playerZ: carZ } = view;
+    const turn = Math.tan(yaw); // sideways shift per unit of distance past the car
     const W = viewport.width;
     const H = viewport.height;
 
@@ -197,7 +201,7 @@ export class RoadRenderer {
       const sF = cameraDepth / zF;
       const yN = cy - sN * (seg.y1 - camY) * unit;
       const yF = cy - sF * (seg.y2 - camY) * unit;
-      const xN = cx + sN * (xNear - camX) * unit;
+      const xN = cx + sN * (xNear - camX - (zN - carZ) * turn) * unit;
       const wN = sN * half * unit;
 
       this.#sN[n] = sN;
@@ -207,7 +211,7 @@ export class RoadRenderer {
 
       if (yF >= yN || yF >= maxY) continue; // back face, or hidden behind a nearer crest
 
-      const xF = cx + sF * (xFar - camX) * unit;
+      const xF = cx + sF * (xFar - camX - (zF - carZ) * turn) * unit;
       const wF = sF * half * unit;
 
       // Clip the near edge to the lowest visible line. Edges are straight on screen, so x and the
@@ -325,6 +329,8 @@ export class RoadRenderer {
     // ---- moving things: sort them into the distance ----------------------------------------
     this.#scene = {
       cx,
+      carZ,
+      turn,
       cy,
       unit,
       cameraDepth,
@@ -394,7 +400,7 @@ export class RoadRenderer {
   }
 
   #drawMover(ctx, { mover, distance, segment }) {
-    const { cx, cy, unit, cameraDepth, camX, camY, half, len, depth, shift, width, height } = this.#scene;
+    const { cx, carZ, turn, cy, unit, cameraDepth, camX, camY, half, len, depth, shift, width, height } = this.#scene;
     const lateral = mover.x * half - camX;
     const project = (along, across, up) => {
       const d = Math.max(NEAR_PLANE, distance + along);
@@ -404,7 +410,7 @@ export class RoadRenderer {
       const { y1, y2 } = this.#segments[n];
       const s = (cameraDepth / d) * unit;
       return {
-        x: cx + s * (this.#cxN[n] + this.#cdx[n] * f + lateral + across),
+        x: cx + s * (this.#cxN[n] + this.#cdx[n] * f + lateral + across - (d - carZ) * turn),
         y: cy - s * (y1 + (y2 - y1) * f + up - camY),
       };
     };
