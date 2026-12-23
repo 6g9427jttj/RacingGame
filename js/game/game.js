@@ -16,6 +16,7 @@ import { Traffic } from './traffic.js';
 import { loadTuning } from './tuning.js';
 import { createCarArt } from '../render/car-art.js';
 import { InputManager } from '../input/input.js';
+import { SharePanel } from './share-panel.js';
 import { MenuState } from './states/menu.js';
 import { CountdownState } from './states/countdown.js';
 import { RaceState } from './states/race.js';
@@ -57,6 +58,8 @@ export class Game {
     this.carArt = createCarArt('red');
     /** Driving feel numbers. The car reads this object live; ?tune=1 opens a panel that edits it. */
     this.tuning = loadTuning();
+    /** QR code and repository link on the main menu. */
+    this.share = new SharePanel();
     this.tilt.onstatuschange = (status) => {
       if (TILT_STATUSES_NEEDING_FALLBACK.has(status)) this.touch.show();
     };
@@ -173,6 +176,8 @@ export class Game {
     });
     window.addEventListener('keydown', (event) => {
       if (this.paused) return;
+      // Keys pressed on a focused button or link belong to it, not to the game.
+      if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea')) return;
       if (event.code !== 'Enter') this.states.key(event.code);
       else if (!event.repeat) this.states.confirm();
     });

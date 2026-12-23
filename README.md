@@ -6,11 +6,11 @@ A racing game for phones, built as a plain HTML5 / CSS / JavaScript web app. You
 
 ## Play
 
-Once GitHub Pages is enabled for this repo (Settings → Pages → Deploy from a branch → `main` / root), the game is served at:
+The game is served by GitHub Pages (Settings → Pages → Deploy from a branch → `main` / root) at:
 
 `https://6g9427jttj.github.io/RacingGame/`
 
-Open it on your phone, hold it in landscape, and tap to enable steering.
+Open it on your phone, hold it in landscape, and tap to enable steering. To get it from a computer screen onto a phone, press **QR code** in the bottom-left corner of the main menu and point the phone's camera at it. The **GitHub** link in the other corner leads to this repository.
 
 ## Tilt lab (test steering on your phone)
 
@@ -85,6 +85,7 @@ js/game/              the Game class and its screens (js/game/states), track, wo
 js/render/            road, background, sprites, themes, drawing helpers; HUD in Part 6
 js/audio/             Web Audio (Part 7)
 tracks/               track data as JSON (see docs/TRACK_FORMAT.md)
+tools/                helper scripts (make-qr.py redraws the menu's QR code if the address changes)
 tests/                unit tests (run with `npm test`; needs Node 20+, no packages to install)
 docs/PLAN.md          plan, decisions, progress checklist
 docs/TRACK_FORMAT.md  how to write a track

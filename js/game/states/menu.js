@@ -25,6 +25,11 @@ export class MenuState {
     this.busy = false;
     this.bestFor = null;
     this.game.pedals.hide();
+    this.game.share?.show();
+  }
+
+  exit() {
+    this.game.share?.hide();
   }
 
   update(dt) {
@@ -91,14 +96,14 @@ export class MenuState {
   }
 
   key(code) {
-    if (this.busy) return;
+    if (this.busy || this.game.share?.isOpen) return;
     const step = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0;
     if (step) this.game.setMode(Math.min(MODES.length - 1, Math.max(0, this.game.mode + step)));
   }
 
   /** A tap on a button starts that race; a tap anywhere else starts the highlighted one. */
   async tap(x, y) {
-    if (this.busy || !this.game.world) return;
+    if (this.busy || !this.game.world || this.game.share?.isOpen) return;
     const hit = this.buttons().find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (hit) this.game.setMode(hit.mode.id);
     this.busy = true;
