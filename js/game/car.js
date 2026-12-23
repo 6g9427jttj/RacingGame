@@ -5,15 +5,18 @@
 // radians.
 //
 // The car really steers. Its direction is stored relative to the road (`yaw`, positive = pointing
-// right of the road direction) and three things change it:
+// right of the road direction) and two things change it:
 //
-//   - Steering turns the car (`turnRate` radians per second at full lock, once the car is moving).
+//   - Steering turns the car (`turnRate` radians per second at full lock, once the car is moving),
+//     like a real steering wheel: the angle of the wheel sets how fast the car turns.
 //   - A bend turns the road away underneath it. A right bend swings the road to the right, so a car
-//     that is not steered ends up pointing to the left of the road and slides to the outside.
-//     To follow a bend you have to hold the steering into it, in proportion to how sharp it is and
-//     how fast you are going.
-//   - A light self-straightening (`align`) takes the edge off, so letting go of the steering brings
-//     the car back in line with the road instead of leaving it pointing off at an angle.
+//     that is not steered keeps pointing where it pointed, which is now to the left of the road, and
+//     slides to the outside. To follow a bend you have to hold the steering into it, in proportion to
+//     how sharp it is and how fast you are going.
+//
+// Nothing else turns the car: the direction the car points in the world changes only by steering.
+// (`align` can add a self-straightening towards the road direction as an optional driving aid, but it
+// is off by default because it makes the car follow the bends by itself.)
 //
 // The car moves sideways along the road at speed * sin(yaw). Leaving the road slows the car down.
 
@@ -29,8 +32,8 @@ export const CAR_DEFAULTS = Object.freeze({
   offRoadLimit: 3000, // ...until the speed has dropped to this
   turnRate: 1.2, // radians per second the car turns at full steering (above turnSpeed)
   turnSpeed: 3500, // steering has full effect from this speed; below it, in proportion to speed
-  align: 3, // how quickly the car straightens itself towards the road direction (per second)
-  maxYaw: 0.6, // the car never points further than this away from the road direction (radians)
+  align: 0, // optional aid: how quickly the car straightens itself towards the road direction (per second); 0 = off
+  maxYaw: 0.9, // the car never points further than this away from the road direction (radians, ~50 deg), so it stays recoverable
   autoAccelerate: false, // true: the gas is always down unless braking
   roadEdge: 1, // |x| beyond this counts as off the road
   maxX: 2.2, // furthest the car can get from the road centre (the verge ends here)
@@ -111,13 +114,14 @@ export class Car {
 
     // Direction: steering against the turning road, with a little self-straightening.
     const grip = clamp(this.speed / p.turnSpeed, 0, 1);
-    this.roadTurn = (segment.curve * this.speed) / (track.segmentLength * track.segmentLength);
+    // The road turns under the car in proportion to the distance the car travels along it.
+    this.roadTurn = (segment.curve * this.speed * Math.cos(this.yaw)) / (track.segmentLength * track.segmentLength);
     const turn = steer * p.turnRate * grip - this.roadTurn - p.align * this.yaw;
     this.yaw = clamp(this.yaw + turn * dt, -p.maxYaw, p.maxYaw);
 
     // Position: along the road at full speed, sideways by the direction the car is pointing.
     this.x = clamp(this.x + ((this.speed * Math.sin(this.yaw)) / (track.roadWidth / 2)) * dt, -p.maxX, p.maxX);
-    this.z += this.speed * dt;
+    this.z += this.speed * Math.cos(this.yaw) * dt;
 
     // A crash also shoves the car sideways, out of the object it hit.
     if (this.crashTime > 0) {

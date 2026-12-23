@@ -5,6 +5,7 @@ import { debug } from '../core/debug.js';
 import { storage } from '../core/storage.js';
 import { clamp } from '../core/math.js';
 import { TiltInput, TILT_DEFAULTS } from '../input/tilt.js';
+import { loadTiltSettings, saveTiltSettings } from '../input/tilt-settings.js';
 import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
 import { InputManager } from '../input/input.js';
@@ -12,7 +13,6 @@ import { InputManager } from '../input/input.js';
 debug.init();
 
 const $ = (id) => document.getElementById(id);
-const SETTINGS_KEY = 'tilt.settings';
 
 const MESSAGES = {
   idle: 'Tap “Enable steering”, then hold the phone in landscape like a steering wheel.',
@@ -39,12 +39,12 @@ const SLIDERS = [
   { key: 'sensitivity', label: 'Sensitivity', min: 0.5, max: 2, step: 0.05, unit: '×', digits: 2 },
   { key: 'deadZone', label: 'Dead zone', min: 0, max: 10, step: 0.5, unit: '°', digits: 1 },
   { key: 'smoothing', label: 'Smoothing', min: 0, max: 200, step: 5, unit: ' ms', digits: 0 },
-  { key: 'curve', label: 'Response curve', min: 0.8, max: 2, step: 0.05, unit: '', digits: 2 },
+  { key: 'curve', label: 'Response curve (below 1: small angles steer more)', min: 0.4, max: 2, step: 0.05, unit: '', digits: 2 },
 ];
 
 // ---- setup ------------------------------------------------------------------------------
 
-const tilt = new TiltInput(storage.get(SETTINGS_KEY, {}));
+const tilt = new TiltInput(loadTiltSettings(storage));
 const keyboard = new KeyboardInput();
 const touch = new TouchControls({ buttons: ['left', 'right'] });
 const input = new InputManager({ tilt, keyboard, touch });
@@ -52,7 +52,7 @@ const input = new InputManager({ tilt, keyboard, touch });
 // Handy for experiments from a console or an automated test.
 window.__tiltLab = { tilt, input, touch };
 
-const persist = () => storage.set(SETTINGS_KEY, tilt.settings);
+const persist = () => saveTiltSettings(storage, tilt.settings, TILT_DEFAULTS);
 
 function buildSliders() {
   const container = $('sliders');

@@ -42,18 +42,37 @@ const TICK_MS = 250;
 export const TILT_DEFAULTS = Object.freeze({
   sensitivity: 1, // 2 = half the tilt needed for full lock
   maxAngle: 30, // degrees of wheel rotation for full lock at sensitivity 1
-  deadZone: 2, // degrees around neutral that count as straight
-  curve: 1.2, // response exponent: 1 = linear, >1 = finer control near the centre
-  smoothing: 60, // ms time constant of the low-pass filter (0 = off)
+  deadZone: 1, // degrees around neutral that count as straight
+  curve: 0.65, // response exponent: 1 = linear, <1 = small angles steer more, >1 = finer control near the centre
+  smoothing: 50, // ms time constant of the low-pass filter (0 = off)
   invert: false,
 });
 
 export const TILT_LIMITS = Object.freeze({
   sensitivity: [0.5, 2],
   deadZone: [0, 10],
-  curve: [0.8, 2],
+  curve: [0.4, 2],
   smoothing: [0, 200],
 });
+
+/**
+ * Turns a wheel angle in degrees (clockwise positive, 0 = neutral) into a steering value -1..1:
+ * dead zone, then a straight rise to full lock at `maxAngle / sensitivity` degrees, shaped by `curve`
+ * (below 1 the first degrees steer more, above 1 they steer less).
+ */
+export function steerFromAngle(angle, settings = TILT_DEFAULTS) {
+  const s = { ...TILT_DEFAULTS, ...settings };
+  const sensitivity = clamp(s.sensitivity, ...TILT_LIMITS.sensitivity);
+  const deadZone = clamp(s.deadZone, ...TILT_LIMITS.deadZone);
+  const curve = clamp(s.curve, ...TILT_LIMITS.curve);
+  const lock = Math.max(deadZone + 1, s.maxAngle / sensitivity);
+
+  const magnitude = Math.abs(angle);
+  if (magnitude <= deadZone) return 0;
+  const linear = Math.min(1, (magnitude - deadZone) / (lock - deadZone));
+  const shaped = Math.pow(linear, curve) * Math.sign(angle);
+  return s.invert ? -shaped : shaped;
+}
 
 /** Which device axis family the displayed page treats as vertical: 'x' (landscape) or 'y' (portrait). */
 function screenFamily() {
@@ -177,17 +196,7 @@ export class TiltInput {
   /** Steering value from -1 (full left) to +1 (full right) after dead zone, lock angle and curve. */
   get value() {
     if (!this.active) return 0;
-    const s = this.settings;
-    const sensitivity = clamp(s.sensitivity, ...TILT_LIMITS.sensitivity);
-    const deadZone = clamp(s.deadZone, ...TILT_LIMITS.deadZone);
-    const curve = clamp(s.curve, ...TILT_LIMITS.curve);
-    const lock = Math.max(deadZone + 1, s.maxAngle / sensitivity);
-
-    const magnitude = Math.abs(this.#smoothed);
-    if (magnitude <= deadZone) return 0;
-    const linear = Math.min(1, (magnitude - deadZone) / (lock - deadZone));
-    const shaped = Math.pow(linear, curve) * Math.sign(this.#smoothed);
-    return s.invert ? -shaped : shaped;
+    return steerFromAngle(this.#smoothed, this.settings);
   }
 
   // ---- internals -------------------------------------------------------------------------

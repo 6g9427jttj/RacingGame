@@ -32,7 +32,7 @@ Flies through a track automatically. The panel shows how long drawing takes on y
 
 ## Controls
 
-- **Steer:** tilt the phone like a steering wheel (keyboard: arrow keys or A/D). The car does not steer itself: bends turn the road away from you, so you have to steer through every one of them.
+- **Steer:** tilt the phone like a steering wheel (keyboard: arrow keys or A/D). The car only turns when you steer: it does not follow the road by itself, so you steer through every bend, and after turning off your line you steer back. Small tilts already steer noticeably.
 - **Gas:** hold the GAS button, bottom-right (keyboard: Up arrow or W). The car only moves while the gas is down.
 - **Brake:** hold the BRAKE button, bottom-left (keyboard: Space, Down arrow or S). Brake wins over gas.
 
@@ -42,7 +42,7 @@ Three laps of the track (a track can set its own number with `"laps"`). The lap 
 
 ## Tuning the driving feel
 
-Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, how fast the car turns, how quickly it straightens out, off-road slowdown, camera lag and how strongly the background moves. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
+Open the game with `?tune=1` (for example `https://6g9427jttj.github.io/RacingGame/?tune=1`) and tap **Tune** in the top-left corner. The sliders change top speed, acceleration, braking, how fast the car turns, an optional steering aid, off-road slowdown, camera lag and how strongly the background moves. The game pauses while the panel is open; changes apply immediately and are remembered on that device.
 
 ## Run locally
 

@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { buildTrack, findSegment } from '../js/game/track.js';
+import { buildTrack, findSegment, headingAt } from '../js/game/track.js';
 import { Car, CAR_DEFAULTS } from '../js/game/car.js';
 import { ChaseCamera } from '../js/game/camera.js';
 import { findCollision } from '../js/game/collision.js';
+import { autopilotSteer } from '../js/game/autopilot.js';
 
 const DT = 1 / 60;
+const near = (a, b, eps = 1e-9, message = '') => assert.ok(Math.abs(a - b) <= eps, `${message} ${a} is not within ${eps} of ${b}`.trim());
 const GAS = { throttle: 1 };
 const straight = () => buildTrack({ sections: [{ hold: 600 }] });
 /** A straight, then a long held bend. Cars placed at z = 70 segments are inside the bend. */
@@ -113,23 +115,35 @@ test('steering turns the car (yaw), and the turned car drifts across the road', 
   assert.ok(Math.abs(right.yaw + left.yaw) < 1e-9 && Math.abs(right.x + left.x) < 1e-9, 'symmetric');
 });
 
-test('holding the steering gives a steady angle; letting go straightens the car out', () => {
+test('steering turns the car at a steady rate; letting go keeps the direction (nothing straightens it by itself)', () => {
   const track = straight();
   const car = new Car();
   car.speed = 8000;
-  run(car, track, 1.5, { steer: 0.5, throttle: 1 });
+  const rate = 0.5 * CAR_DEFAULTS.turnRate;
+  run(car, track, 0.5, { steer: 0.5, throttle: 1 });
+  near(car.yaw, rate * 0.5, 1e-9);
+  run(car, track, 0.5, { steer: 0.5, throttle: 1 });
+  near(car.yaw, rate * 1.0, 1e-9, 'the angle keeps growing while the steering is held');
   const held = car.yaw;
-  const expected = (0.5 * CAR_DEFAULTS.turnRate) / CAR_DEFAULTS.align;
-  assert.ok(Math.abs(held - expected) < 0.02, `steady yaw ${held}, expected ${expected}`);
-  run(car, track, 1.5, { throttle: 1 });
+  run(car, track, 2, { throttle: 1 });
+  near(car.yaw, held, 1e-9);
+});
+
+test('the optional steering aid (align) brings the car back in line with the road', () => {
+  const car = new Car({ align: 3 });
+  car.speed = 8000;
+  run(car, straight(), 1.5, { steer: 0.5, throttle: 1 });
+  near(car.yaw, (0.5 * CAR_DEFAULTS.turnRate) / 3, 0.02);
+  run(car, straight(), 1.5, { throttle: 1 });
   assert.ok(Math.abs(car.yaw) < 0.01, `yaw after letting go ${car.yaw}`);
 });
 
 test('the car never points further than maxYaw from the road', () => {
-  const car = new Car({ align: 0.1 });
+  const car = new Car();
   car.speed = 12000;
   run(car, straight(), 5, { steer: 1, throttle: 1 });
   assert.ok(Math.abs(car.yaw) <= CAR_DEFAULTS.maxYaw + 1e-9);
+  near(car.yaw, CAR_DEFAULTS.maxYaw, 1e-9, 'a held full lock turns the car as far as it can go');
 });
 
 // ---- bends ------------------------------------------------------------------------------------
@@ -155,11 +169,36 @@ test('the bend demands more steering the sharper it is and the faster you go', (
   assert.equal(turn(12000, 0), 0);
 });
 
-test('steering into the bend holds the car on the road', () => {
-  // Steady-state steering = road turn / turnRate: just steer by that much.
+test('no self-steering: an unsteered car keeps pointing the way it pointed in the world, whatever the road does', () => {
+  // The direction in the world is the road direction plus the car's angle to the road. Without
+  // steering it must not change, however the road bends under the car.
+  for (const curve of [2, 4, -3]) {
+    const track = bend(curve);
+    const car = inBend(6000);
+    const world = () => headingAt(track, car.z) + car.yaw;
+    const before = world();
+    run(car, track, 0.8, { throttle: 1 });
+    assert.ok(Math.abs(car.yaw) > 0.1, 'the road really did turn away from the car');
+    assert.ok(Math.abs(world() - before) < 0.03, `curve ${curve}: the car turned by ${(world() - before).toFixed(3)} rad by itself`);
+  }
+});
+
+test('steering into the bend by exactly the road turn keeps the car on the road; half of it does not', () => {
+  const track = bend(3);
+  const exact = inBend(9000);
+  run(exact, track, 3, (c) => ({ throttle: 1, steer: Math.min(1, c.roadTurn / CAR_DEFAULTS.turnRate) }));
+  assert.equal(exact.offRoad, false);
+  assert.ok(Math.abs(exact.yaw) < 0.1, `yaw ${exact.yaw}`);
+
+  const half = inBend(9000);
+  run(half, track, 3, (c) => ({ throttle: 1, steer: Math.min(1, c.roadTurn / CAR_DEFAULTS.turnRate) * 0.5 }));
+  assert.equal(half.offRoad, true, 'half the steering is not enough');
+});
+
+test('steering with the road in view (the autopilot) holds the car on the road in a bend', () => {
   const track = bend(3);
   const car = inBend(9000);
-  run(car, track, 4, (c) => ({ throttle: 1, steer: Math.min(1, c.roadTurn / CAR_DEFAULTS.turnRate) }));
+  run(car, track, 4, (c) => ({ throttle: 1, steer: autopilotSteer(c) }));
   assert.ok(Math.abs(car.x) < 0.1, `x=${car.x}`);
   assert.equal(car.offRoad, false);
 });
@@ -198,7 +237,7 @@ test('driving off the road slows the car to the crawl limit; coming back restore
   assert.equal(car.offRoad, true);
   run(car, track, 3, { steer: 0, throttle: 1 });
   assert.ok(Math.abs(car.speed - CAR_DEFAULTS.offRoadLimit) < 120, `speed ${car.speed}`); // hovers at the limit
-  run(car, track, 4, (c) => ({ steer: c.offRoad ? -1 : 0, throttle: 1 })); // steer back until on the tarmac
+  run(car, track, 6, (c) => ({ steer: autopilotSteer(c), throttle: 1 })); // steer back onto the tarmac
   assert.equal(car.offRoad, false);
   run(car, track, 4, GAS);
   assert.ok(car.speed > 9000, 'accelerates again on the tarmac');

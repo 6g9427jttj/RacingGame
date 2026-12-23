@@ -7,6 +7,7 @@ import { StateMachine } from '../core/states.js';
 import { Viewport } from '../core/viewport.js';
 import { storage } from '../core/storage.js';
 import { TiltInput } from '../input/tilt.js';
+import { loadTiltSettings } from '../input/tilt-settings.js';
 import { KeyboardInput } from '../input/keyboard.js';
 import { TouchControls } from '../input/touch.js';
 import { loadWorld } from './world.js';
@@ -34,7 +35,7 @@ export class Game {
     this.allowAnyOrientation = allowAnyOrientation;
 
     // Input. Tilt settings are shared with the tilt lab, so tuning there carries over.
-    this.tilt = new TiltInput(storage.get('tilt.settings', {}));
+    this.tilt = new TiltInput(loadTiltSettings(storage));
     this.keyboard = new KeyboardInput();
     this.touch = new TouchControls({ buttons: ['left', 'right'], name: 'steer' });
     // The pedals stay visible while tilt steers (brake left, gas right); the steering pad only appears as a fallback.

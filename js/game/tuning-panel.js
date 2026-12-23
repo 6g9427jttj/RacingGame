@@ -10,7 +10,7 @@ const SLIDERS = [
   { key: 'coast', label: 'Coasting drag', min: 0, max: 8000, step: 200, unit: '', digits: 0 },
   { key: 'turnRate', label: 'Turn rate', min: 0.4, max: 2.4, step: 0.05, unit: ' rad/s', digits: 2 },
   { key: 'turnSpeed', label: 'Full steering from', min: 500, max: 8000, step: 250, unit: ' u/s', digits: 0 },
-  { key: 'align', label: 'Self-straightening', min: 0.5, max: 8, step: 0.25, unit: ' /s', digits: 2 },
+  { key: 'align', label: 'Steering aid (self-straightening)', min: 0, max: 3, step: 0.05, unit: ' /s', digits: 2 },
   { key: 'offRoadDecel', label: 'Off-road drag', min: 0, max: 12000, step: 500, unit: '', digits: 0 },
   { key: 'offRoadLimit', label: 'Off-road speed', min: 500, max: 8000, step: 250, unit: '', digits: 0 },
   { key: 'cameraLag', label: 'Camera lag (side)', min: 0.02, max: 0.4, step: 0.01, unit: ' s', digits: 2 },
